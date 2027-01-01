@@ -2,6 +2,7 @@
 /takes/
 /.claude/
 /dist/
+/vendor/
 node_modules/
 *.tgz
 *.pdb

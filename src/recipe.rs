@@ -3,8 +3,10 @@ use serde::{Deserialize, Serialize};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
+#[derive(Default)]
 pub enum OutputKind {
     #[serde(alias = "Flipbook", alias = "particle")]
+    #[default]
     Flipbook,
     #[serde(alias = "BeamStrip", alias = "beam")]
     BeamStrip,
@@ -12,12 +14,6 @@ pub enum OutputKind {
     TrailStrip,
     #[serde(alias = "Decal", alias = "static", alias = "ring")]
     Decal,
-}
-
-impl Default for OutputKind {
-    fn default() -> Self {
-        Self::Flipbook
-    }
 }
 
 impl OutputKind {
@@ -41,23 +37,19 @@ impl OutputKind {
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
+#[derive(Default)]
 pub enum GridSpec {
     #[serde(rename = "2x2", alias = "grid2x2", alias = "Grid2x2")]
     Grid2x2,
     #[serde(rename = "4x4", alias = "grid4x4", alias = "Grid4x4")]
     Grid4x4,
     #[serde(rename = "8x8", alias = "grid8x8", alias = "Grid8x8")]
+    #[default]
     Grid8x8,
     Custom {
         cols: u32,
         rows: u32,
     },
-}
-
-impl Default for GridSpec {
-    fn default() -> Self {
-        Self::Grid8x8
-    }
 }
 
 impl GridSpec {
@@ -109,7 +101,11 @@ impl GridSpec {
     /// - `BeamStrip` / `TrailStrip`: `1x1` horizontal strip `(atlas_size, (atlas_size / 4).max(128).min(atlas_size))`
     /// - `Decal`: `1x1` square `(atlas_size, atlas_size)`
     /// - `Flipbook`: rectangular `(cols * cell, rows * cell, cell, cell)` where `cell = atlas_size / cols.max(rows)`
-    pub fn atlas_dimensions(&self, atlas_size: u32, output_kind: OutputKind) -> (u32, u32, u32, u32) {
+    pub fn atlas_dimensions(
+        &self,
+        atlas_size: u32,
+        output_kind: OutputKind,
+    ) -> (u32, u32, u32, u32) {
         match output_kind {
             OutputKind::BeamStrip | OutputKind::TrailStrip => {
                 let tile_w = atlas_size.max(1);
@@ -132,19 +128,15 @@ impl GridSpec {
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
+#[derive(Default)]
 pub enum PlaybackMode {
     #[serde(alias = "oneshot", alias = "one_shot", alias = "OneShot")]
+    #[default]
     OneShot,
     #[serde(alias = "loop", alias = "Loop")]
     Loop,
     #[serde(alias = "pingpong", alias = "ping_pong", alias = "PingPong")]
     PingPong,
-}
-
-impl Default for PlaybackMode {
-    fn default() -> Self {
-        Self::OneShot
-    }
 }
 
 impl PlaybackMode {
@@ -174,16 +166,12 @@ impl PlaybackMode {
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
+#[derive(Default)]
 pub enum BlendMode {
     Alpha,
     Additive,
+    #[default]
     PremultipliedFire,
-}
-
-impl Default for BlendMode {
-    fn default() -> Self {
-        Self::PremultipliedFire
-    }
 }
 
 impl BlendMode {
@@ -209,18 +197,14 @@ impl BlendMode {
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
+#[derive(Default)]
 pub enum StyleMode {
+    #[default]
     Realistic,
     #[serde(alias = "anime")]
     StylizedAnime,
     #[serde(alias = "ink")]
     PainterlyInk,
-}
-
-impl Default for StyleMode {
-    fn default() -> Self {
-        Self::Realistic
-    }
 }
 
 impl StyleMode {
@@ -254,16 +238,12 @@ impl StyleMode {
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
+#[derive(Default)]
 pub enum ColorMode {
+    #[default]
     Baked,
     #[serde(alias = "grayscale", alias = "tint")]
     Tintable,
-}
-
-impl Default for ColorMode {
-    fn default() -> Self {
-        Self::Baked
-    }
 }
 
 impl ColorMode {
@@ -287,16 +267,12 @@ impl ColorMode {
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
+#[derive(Default)]
 pub enum TonemapMode {
+    #[default]
     Aces,
     SoftReinhard,
     None,
-}
-
-impl Default for TonemapMode {
-    fn default() -> Self {
-        Self::Aces
-    }
 }
 
 impl TonemapMode {
@@ -343,12 +319,9 @@ pub fn parse_hex_color(s: &str) -> Result<[f32; 3]> {
             "Hex color must be 6 digits like #ff6a1a (got '{s}')"
         ));
     }
-    let r = u8::from_str_radix(&hex[0..2], 16)
-        .map_err(|_| anyhow!("Invalid hex color '{s}'"))?;
-    let g = u8::from_str_radix(&hex[2..4], 16)
-        .map_err(|_| anyhow!("Invalid hex color '{s}'"))?;
-    let b = u8::from_str_radix(&hex[4..6], 16)
-        .map_err(|_| anyhow!("Invalid hex color '{s}'"))?;
+    let r = u8::from_str_radix(&hex[0..2], 16).map_err(|_| anyhow!("Invalid hex color '{s}'"))?;
+    let g = u8::from_str_radix(&hex[2..4], 16).map_err(|_| anyhow!("Invalid hex color '{s}'"))?;
+    let b = u8::from_str_radix(&hex[4..6], 16).map_err(|_| anyhow!("Invalid hex color '{s}'"))?;
     Ok([r as f32 / 255.0, g as f32 / 255.0, b as f32 / 255.0])
 }
 
@@ -359,7 +332,11 @@ pub fn pack_palette(palette: &[ColorStop]) -> ([[f32; 4]; 6], u32) {
     } else {
         palette.to_vec()
     };
-    stops.sort_by(|a, b| a.pos.partial_cmp(&b.pos).unwrap_or(std::cmp::Ordering::Equal));
+    stops.sort_by(|a, b| {
+        a.pos
+            .partial_cmp(&b.pos)
+            .unwrap_or(std::cmp::Ordering::Equal)
+    });
     stops.truncate(6);
     if stops.len() == 1 {
         let mut second = stops[0].clone();
@@ -382,19 +359,15 @@ pub fn pack_palette(palette: &[ColorStop]) -> ([[f32; 4]; 6], u32) {
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
+#[derive(Default)]
 pub enum FluidEmitterPreset {
+    #[default]
     Burst,
     Vortex,
     FlameJet,
     RingExpand,
     SlashWake,
     MultiSplat,
-}
-
-impl Default for FluidEmitterPreset {
-    fn default() -> Self {
-        Self::Burst
-    }
 }
 
 impl FluidEmitterPreset {
@@ -412,19 +385,15 @@ impl FluidEmitterPreset {
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
+#[derive(Default)]
 pub enum Sim3dPreset {
+    #[default]
     FireballExplosion,
     RisingFlame,
     SmokePlume,
     ArcaneNova,
     VoidEruption,
     ShockPuff,
-}
-
-impl Default for Sim3dPreset {
-    fn default() -> Self {
-        Self::FireballExplosion
-    }
 }
 
 impl Sim3dPreset {
@@ -442,17 +411,13 @@ impl Sim3dPreset {
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
+#[derive(Default)]
 pub enum LayerBlend {
+    #[default]
     Add,
     AlphaOver,
     Screen,
     Mask,
-}
-
-impl Default for LayerBlend {
-    fn default() -> Self {
-        Self::Add
-    }
 }
 
 impl LayerBlend {
@@ -851,19 +816,15 @@ impl Default for Sim3dConfig {
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
+#[derive(Default)]
 pub enum VolumetricArchetype {
+    #[default]
     FireToSmoke,
     PyroclasticExplosion,
     RollingSmoke,
     MagicOrb,
     VoidPlume,
     FrostMist,
-}
-
-impl Default for VolumetricArchetype {
-    fn default() -> Self {
-        Self::FireToSmoke
-    }
 }
 
 impl VolumetricArchetype {
@@ -937,21 +898,17 @@ impl Default for Volumetric3dConfig {
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
+#[derive(Default)]
 pub enum FieldArchetype {
     SlashArc,
     ShockwaveRing,
+    #[default]
     EnergyBurst,
     InkSplash,
     WispySmoke,
     PortalVortex,
     VolumetricLightning,
     GroundDust,
-}
-
-impl Default for FieldArchetype {
-    fn default() -> Self {
-        Self::EnergyBurst
-    }
 }
 
 impl FieldArchetype {
@@ -1077,19 +1034,15 @@ pub struct LayeredConfig {
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
+#[derive(Default)]
 pub enum CoupledGesture {
+    #[default]
     SlashBraided,
     TwinHelixImpact,
     SakugaBurst,
     CalligraphicFlame,
     VortexMaelstrom,
     LightningPlasmaWake,
-}
-
-impl Default for CoupledGesture {
-    fn default() -> Self {
-        Self::SlashBraided
-    }
 }
 
 impl CoupledGesture {
@@ -1496,7 +1449,8 @@ impl Recipe {
 
     /// Returns `(atlas_w, atlas_h, tile_w, tile_h)` for this recipe.
     pub fn atlas_dimensions(&self) -> (u32, u32, u32, u32) {
-        self.grid.atlas_dimensions(self.atlas_size, self.output_kind)
+        self.grid
+            .atlas_dimensions(self.atlas_size, self.output_kind)
     }
 
     pub fn cell_size(&self) -> Result<u32> {
@@ -1517,7 +1471,7 @@ impl Recipe {
         if self.atlas_size > 2048 {
             return Err(anyhow!("Maximum supported atlas_size is 2048"));
         }
-        if self.atlas_size % max_dim != 0 {
+        if !self.atlas_size.is_multiple_of(max_dim) {
             return Err(anyhow!(
                 "atlas_size ({}) must be evenly divisible by max grid dim ({max_dim})",
                 self.atlas_size
@@ -1529,15 +1483,13 @@ impl Recipe {
     pub fn validate(&self) -> Result<()> {
         let _ = self.cell_size()?;
         let (c, r) = self.effective_dims();
-        if c == 0 || r == 0 || c * r > 64 {
-            if !self.allow_oversize {
-                return Err(anyhow!(
-                    "Roblox flipbooks support up to 64 frames (got {}x{} = {})",
-                    c,
-                    r,
-                    c * r
-                ));
-            }
+        if (c == 0 || r == 0 || c * r > 64) && !self.allow_oversize {
+            return Err(anyhow!(
+                "Roblox flipbooks support up to 64 frames (got {}x{} = {})",
+                c,
+                r,
+                c * r
+            ));
         }
         if self.fps <= 0.0 || self.fps > 120.0 {
             return Err(anyhow!("fps must be in (0, 120], got {}", self.fps));
@@ -5444,7 +5396,11 @@ mod tests {
     #[test]
     fn all_presets_are_valid_and_roundtrip_json() {
         let presets = list_presets();
-        assert!(presets.len() >= 50, "expected >= 50 curated presets, got {}", presets.len());
+        assert!(
+            presets.len() >= 50,
+            "expected >= 50 curated presets, got {}",
+            presets.len()
+        );
         for summary in &presets {
             let r = preset_recipe(summary.name).expect("preset must load");
             r.validate().expect("preset must validate");
@@ -5514,6 +5470,9 @@ mod tests {
                 count += 1;
             }
         }
-        assert!(count >= 18, "expected >= 18 recipe JSON files, found {count}");
+        assert!(
+            count >= 18,
+            "expected >= 18 recipe JSON files, found {count}"
+        );
     }
 }

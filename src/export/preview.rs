@@ -1,12 +1,12 @@
 use crate::audit::{compute_frame_thickness_norm, AuditReport};
-use crate::recipe::{BlendMode, Recipe};
 #[cfg(test)]
 use crate::recipe::GridSpec;
+use crate::recipe::{BlendMode, Recipe};
 use image::{codecs::gif::GifEncoder, codecs::gif::Repeat, Delay, Frame, Rgba, RgbaImage};
 use std::fs::File;
 use std::io::{BufWriter, Write};
 use std::path::Path;
-use std::process::{Command, Stdio};
+use std::process::Stdio;
 
 fn srgb_to_linear(u: u8) -> f32 {
     let x = u as f32 / 255.0;
@@ -28,12 +28,7 @@ fn linear_to_srgb_u8(x: f32) -> u8 {
 }
 
 /// Accurate linear-light Roblox ParticleEmitter composite supporting continuous `LightEmission` & `Brightness`.
-fn composite_bg_roblox(
-    src: [u8; 4],
-    bg: [u8; 3],
-    light_emission: f32,
-    brightness: f32,
-) -> [u8; 4] {
+fn composite_bg_roblox(src: [u8; 4], bg: [u8; 3], light_emission: f32, brightness: f32) -> [u8; 4] {
     let a = src[3] as f32 / 255.0;
     if a <= 0.0001 {
         return [bg[0], bg[1], bg[2], 255];
@@ -62,7 +57,12 @@ fn composite_bg_roblox(
     let g = alpha_g * (1.0 - le) + add_g * le;
     let b = alpha_b * (1.0 - le) + add_b * le;
 
-    [linear_to_srgb_u8(r), linear_to_srgb_u8(g), linear_to_srgb_u8(b), 255]
+    [
+        linear_to_srgb_u8(r),
+        linear_to_srgb_u8(g),
+        linear_to_srgb_u8(b),
+        255,
+    ]
 }
 
 fn default_le_br(blend: BlendMode) -> (f32, f32) {
@@ -110,6 +110,7 @@ fn sample_tile_bilinear(
 }
 
 /// Aspect-preserving bilinear sample for rectangular tiles (e.g. 1024x256 Beam/Trail strips) inside a square box.
+#[allow(clippy::too_many_arguments)]
 fn sample_tile_fit(
     atlas: &RgbaImage,
     ox: u32,
@@ -257,7 +258,14 @@ pub fn build_contact_sheet_dims(
         "{}  {}x{}  SCORE:{}  LINE:{:.1}",
         title, cols, rows, audit_score, lineiness
     );
-    draw_text(&mut out, &header_text, 12, 11, 2, Rgba([226, 232, 240, 255]));
+    draw_text(
+        &mut out,
+        &header_text,
+        12,
+        11,
+        2,
+        Rgba([226, 232, 240, 255]),
+    );
 
     for y in 0..ah {
         for x in 0..aw {
@@ -295,8 +303,22 @@ pub fn build_contact_sheet_dims(
             let label = format!("{idx:02}");
             let lx = (c * cell_w) as i32 + pad;
             let ly = (header_h + r * cell_h) as i32 + pad;
-            draw_text(&mut out, &label, lx + 1, ly + 1, num_scale, Rgba([0, 0, 0, 255]));
-            draw_text(&mut out, &label, lx, ly, num_scale, Rgba([180, 195, 218, 255]));
+            draw_text(
+                &mut out,
+                &label,
+                lx + 1,
+                ly + 1,
+                num_scale,
+                Rgba([0, 0, 0, 255]),
+            );
+            draw_text(
+                &mut out,
+                &label,
+                lx,
+                ly,
+                num_scale,
+                Rgba([180, 195, 218, 255]),
+            );
         }
     }
 
@@ -365,7 +387,11 @@ fn build_daylight_comparison_impl(
     } else {
         160u32
     };
-    let cell_h_px = if total_frames == 1 && cw > ch { 192u32 } else { 160u32 };
+    let cell_h_px = if total_frames == 1 && cw > ch {
+        192u32
+    } else {
+        160u32
+    };
     let header_h = 34u32;
     let label_h = 22u32;
     let out_w = ((sample_n as u32) * cell_w_px).max(480);
@@ -609,7 +635,7 @@ pub fn try_export_mp4_from_atlas(
     let fps_str = format!("{:.2}", fps.clamp(2.0, 60.0));
     let size_str = format!("{cell_w}x{cell_h}");
 
-    let mut child = match Command::new("ffmpeg")
+    let mut child = match crate::util::quiet_command("ffmpeg")
         .args([
             "-y",
             "-loglevel",
@@ -699,7 +725,7 @@ pub fn pick_erode_frame(frame_coverages: &[f32], peak_fi: usize, total_frames: u
     for (fi, &cov) in frame_coverages.iter().enumerate().skip(peak_fi + 1) {
         if cov >= min_vis {
             let err = (cov - target).abs();
-            if best_post.map_or(true, |(_, e)| err < e) {
+            if best_post.is_none_or(|(_, e)| err < e) {
                 best_post = Some((fi, err));
             }
         }
@@ -1039,15 +1065,11 @@ fn build_vision_board_impl(
             out.put_pixel(gx0 + x, gy0 + y, Rgba([22, 26, 36, 255]));
         }
     }
-    let peak_cov = audit
-        .frame_coverages
-        .iter()
-        .copied()
-        .fold(0.0f32, f32::max);
+    let peak_cov = audit.frame_coverages.iter().copied().fold(0.0f32, f32::max);
     let max_cov = peak_cov.max(0.05);
     for x in 0..gw {
-        let fi = ((x as f32 / gw.max(1) as f32) * (total_frames.saturating_sub(1)) as f32)
-            .round() as usize;
+        let fi = ((x as f32 / gw.max(1) as f32) * (total_frames.saturating_sub(1)) as f32).round()
+            as usize;
         let c = audit.frame_coverages.get(fi).copied().unwrap_or(0.0);
         let bh = ((c / max_cov) * (gh - 8) as f32).round() as u32;
         for y in 0..bh {
@@ -1092,11 +1114,14 @@ mod tests {
     fn pick_erode_frame_never_selects_black_empty_tail() {
         // Late peak at frame 11, frames 14-15 are completely dead (0.0)
         let covs = vec![
-            0.0, 0.08, 0.16, 0.22, 0.28, 0.34, 0.40, 0.44, 0.45, 0.46, 0.48, 0.50, 0.24, 0.08,
-            0.0, 0.0,
+            0.0, 0.08, 0.16, 0.22, 0.28, 0.34, 0.40, 0.44, 0.45, 0.46, 0.48, 0.50, 0.24, 0.08, 0.0,
+            0.0,
         ];
         let erode = pick_erode_frame(&covs, 11, 16);
-        assert_eq!(erode, 12, "should pick frame 12 (~48% of peak), not dead frame 15");
+        assert_eq!(
+            erode, 12,
+            "should pick frame 12 (~48% of peak), not dead frame 15"
+        );
         assert!(covs[erode] > 0.15);
     }
 
@@ -1125,7 +1150,10 @@ mod tests {
         let b_fast = std::fs::read(&fast).unwrap();
         let b_slow = std::fs::read(&slow).unwrap();
         assert_eq!(b_fast.len(), b_slow.len());
-        assert_ne!(b_fast, b_slow, "slow gif GCE delays must differ from fast gif");
+        assert_ne!(
+            b_fast, b_slow,
+            "slow gif GCE delays must differ from fast gif"
+        );
 
         // Verify patched GIF decodes cleanly back as a valid GIF!
         let decoded = image::open(&slow).expect("patched slow GIF must decode cleanly");

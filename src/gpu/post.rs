@@ -34,7 +34,7 @@ struct PostPipelines {
 }
 
 fn get_post_pipelines(gpu: &GpuContext) -> Result<PostPipelines> {
-    const _: () = assert!(std::mem::size_of::<PostUniform>() % 16 == 0);
+    const _: () = assert!(std::mem::size_of::<PostUniform>().is_multiple_of(16));
     let module = gpu.get_or_compile_shader("post_bloom_v4", "post_bloom", POST_WGSL)?;
 
     let bgl = gpu.get_or_create_bgl("post_v4_bgl", |dev| {
@@ -117,14 +117,62 @@ fn get_post_pipelines(gpu: &GpuContext) -> Result<PostPipelines> {
 
     Ok(PostPipelines {
         bgl,
-        p_frame: gpu.get_or_create_pipeline("post_v4_frame", "post", &module, "cs_framing_resample", Some(&pl))?,
-        p_prefilter: gpu.get_or_create_pipeline("post_v4_pre", "post", &module, "cs_bloom_prefilter", Some(&pl))?,
-        p_down: gpu.get_or_create_pipeline("post_v4_down", "post", &module, "cs_kawase_down", Some(&pl))?,
-        p_up: gpu.get_or_create_pipeline("post_v4_up", "post", &module, "cs_kawase_up", Some(&pl))?,
-        p_peak: gpu.get_or_create_pipeline("post_v4_peak", "post", &module, "cs_tintable_peak", Some(&pl))?,
-        p_comp: gpu.get_or_create_pipeline("post_v4_comp", "post", &module, "cs_composite_pack", Some(&pl))?,
-        p_normal: gpu.get_or_create_pipeline("post_v4_norm", "post", &module, "cs_pack_normal_atlas", Some(&pl))?,
-        p_flow: gpu.get_or_create_pipeline("post_v4_flow", "post", &module, "cs_pack_flow_atlas", Some(&pl))?,
+        p_frame: gpu.get_or_create_pipeline(
+            "post_v4_frame",
+            "post",
+            &module,
+            "cs_framing_resample",
+            Some(&pl),
+        )?,
+        p_prefilter: gpu.get_or_create_pipeline(
+            "post_v4_pre",
+            "post",
+            &module,
+            "cs_bloom_prefilter",
+            Some(&pl),
+        )?,
+        p_down: gpu.get_or_create_pipeline(
+            "post_v4_down",
+            "post",
+            &module,
+            "cs_kawase_down",
+            Some(&pl),
+        )?,
+        p_up: gpu.get_or_create_pipeline(
+            "post_v4_up",
+            "post",
+            &module,
+            "cs_kawase_up",
+            Some(&pl),
+        )?,
+        p_peak: gpu.get_or_create_pipeline(
+            "post_v4_peak",
+            "post",
+            &module,
+            "cs_tintable_peak",
+            Some(&pl),
+        )?,
+        p_comp: gpu.get_or_create_pipeline(
+            "post_v4_comp",
+            "post",
+            &module,
+            "cs_composite_pack",
+            Some(&pl),
+        )?,
+        p_normal: gpu.get_or_create_pipeline(
+            "post_v4_norm",
+            "post",
+            &module,
+            "cs_pack_normal_atlas",
+            Some(&pl),
+        )?,
+        p_flow: gpu.get_or_create_pipeline(
+            "post_v4_flow",
+            "post",
+            &module,
+            "cs_pack_flow_atlas",
+            Some(&pl),
+        )?,
     })
 }
 
@@ -202,7 +250,12 @@ fn build_base_uniform(recipe: &Recipe, plan: &FramingPlan, use_bloom: bool) -> P
             recipe.post.effective_cel_bands(recipe.style),
             kawase_offset,
         ],
-        frame_xf: [1.0 / plan.scale.max(0.05), plan.cx, plan.cy, plan.trim_start],
+        frame_xf: [
+            1.0 / plan.scale.max(0.05),
+            plan.cx,
+            plan.cy,
+            plan.trim_start,
+        ],
         pass_dims: [plan.trim_end, tile_w as f32, tile_h as f32, tile_w as f32],
         shadow_tint: [ink_tint[0], ink_tint[1], ink_tint[2], tile_h as f32],
     }
@@ -216,8 +269,9 @@ fn rgba_image_from_packed_u32_bytes(
 ) -> Result<RgbaImage> {
     let byte_len = (atlas_w as u64) * (atlas_h as u64) * 4;
     let bytes = gpu.read_buffer_bytes(buf, byte_len)?;
-    RgbaImage::from_raw(atlas_w, atlas_h, bytes)
-        .ok_or_else(|| anyhow!("Failed to construct {atlas_w}x{atlas_h} RgbaImage from GPU u32 pack"))
+    RgbaImage::from_raw(atlas_w, atlas_h, bytes).ok_or_else(|| {
+        anyhow!("Failed to construct {atlas_w}x{atlas_h} RgbaImage from GPU u32 pack")
+    })
 }
 
 /// V4 Post-Processing & Packing:
@@ -381,41 +435,39 @@ pub fn process_and_pack_v4(
 
     ring.upload(&gpu.queue);
 
-    let make_bg = |sa: &wgpu::Buffer,
-                   sb: &wgpu::Buffer,
-                   df4: &wgpu::Buffer,
-                   du32: &wgpu::Buffer| {
-        gpu.device.create_bind_group(&wgpu::BindGroupDescriptor {
-            label: Some("post-v4-bg"),
-            layout: &pipes.bgl,
-            entries: &[
-                wgpu::BindGroupEntry {
-                    binding: 0,
-                    resource: ring.binding_resource(),
-                },
-                wgpu::BindGroupEntry {
-                    binding: 1,
-                    resource: sa.as_entire_binding(),
-                },
-                wgpu::BindGroupEntry {
-                    binding: 2,
-                    resource: sb.as_entire_binding(),
-                },
-                wgpu::BindGroupEntry {
-                    binding: 3,
-                    resource: df4.as_entire_binding(),
-                },
-                wgpu::BindGroupEntry {
-                    binding: 4,
-                    resource: du32.as_entire_binding(),
-                },
-                wgpu::BindGroupEntry {
-                    binding: 5,
-                    resource: peak_buf.as_entire_binding(),
-                },
-            ],
-        })
-    };
+    let make_bg =
+        |sa: &wgpu::Buffer, sb: &wgpu::Buffer, df4: &wgpu::Buffer, du32: &wgpu::Buffer| {
+            gpu.device.create_bind_group(&wgpu::BindGroupDescriptor {
+                label: Some("post-v4-bg"),
+                layout: &pipes.bgl,
+                entries: &[
+                    wgpu::BindGroupEntry {
+                        binding: 0,
+                        resource: ring.binding_resource(),
+                    },
+                    wgpu::BindGroupEntry {
+                        binding: 1,
+                        resource: sa.as_entire_binding(),
+                    },
+                    wgpu::BindGroupEntry {
+                        binding: 2,
+                        resource: sb.as_entire_binding(),
+                    },
+                    wgpu::BindGroupEntry {
+                        binding: 3,
+                        resource: df4.as_entire_binding(),
+                    },
+                    wgpu::BindGroupEntry {
+                        binding: 4,
+                        resource: du32.as_entire_binding(),
+                    },
+                    wgpu::BindGroupEntry {
+                        binding: 5,
+                        resource: peak_buf.as_entire_binding(),
+                    },
+                ],
+            })
+        };
 
     let mut enc = gpu
         .device
@@ -439,22 +491,24 @@ pub fn process_and_pack_v4(
     };
 
     // 0. Optional GPU framing resample
-    let active_hdr: &wgpu::Buffer = if let (Some(ref fhdr), Some(off)) = (&framed_hdr_opt, off_frame_hdr) {
-        let bg = make_bg(hdr_frames, &dummy_ro, fhdr, &out_atlas);
-        dispatch_pass(&mut enc, &pipes.p_frame, &bg, off, tile_w, tile_h);
-        fhdr
-    } else {
-        hdr_frames
-    };
-
-    let active_flow: Option<&wgpu::Buffer> =
-        if let (Some(src_fl), Some(ref ffl), Some(off)) = (flow_frames, &framed_flow_opt, off_frame_flow) {
-            let bg = make_bg(src_fl, &dummy_ro, ffl, &out_atlas);
+    let active_hdr: &wgpu::Buffer =
+        if let (Some(ref fhdr), Some(off)) = (&framed_hdr_opt, off_frame_hdr) {
+            let bg = make_bg(hdr_frames, &dummy_ro, fhdr, &out_atlas);
             dispatch_pass(&mut enc, &pipes.p_frame, &bg, off, tile_w, tile_h);
-            Some(ffl)
+            fhdr
         } else {
-            flow_frames
+            hdr_frames
         };
+
+    let active_flow: Option<&wgpu::Buffer> = if let (Some(src_fl), Some(ref ffl), Some(off)) =
+        (flow_frames, &framed_flow_opt, off_frame_flow)
+    {
+        let bg = make_bg(src_fl, &dummy_ro, ffl, &out_atlas);
+        dispatch_pass(&mut enc, &pipes.p_frame, &bg, off, tile_w, tile_h);
+        Some(ffl)
+    } else {
+        flow_frames
+    };
 
     // 1. Optional 4-level Kawase bloom pyramid
     let bloom_src: &wgpu::Buffer = if let (
@@ -524,4 +578,3 @@ pub fn process_and_pack_v4(
 
     Ok((atlas, flowmap, normal_map))
 }
-

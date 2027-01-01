@@ -35,9 +35,7 @@ pub struct RefineReport {
 pub fn quality_rank(a: &AuditReport) -> f64 {
     let has_err = a.issues.iter().any(|i| i.severity == "error");
     let pass_bonus = if !has_err { 1000.0 } else { 0.0 };
-    pass_bonus
-        + (a.score as f64) * 10.0
-        + (a.thickness.mass_hierarchy_score as f64) * 0.65
+    pass_bonus + (a.score as f64) * 10.0 + (a.thickness.mass_hierarchy_score as f64) * 0.65
         - (a.lineiness_score as f64) * 0.90
         + (a.negative_space_score.min(70.0) as f64) * 0.55
         + (a.daylight_visibility_score as f64) * 0.50
@@ -294,10 +292,18 @@ pub fn build_candidates(base: &Recipe, a: &AuditReport, round: u32) -> Vec<(Reci
         }
         if has_issue(a, "temporal_flicker") {
             match &mut c4.engine {
-                EngineConfig::FieldVfx(f) => f.motion_blur_samples = (f.motion_blur_samples + 1).min(4),
-                EngineConfig::CustomWgsl(w) => w.motion_blur_samples = (w.motion_blur_samples + 1).min(4),
-                EngineConfig::CoupledVfx(c) => c.substeps_per_frame = (c.substeps_per_frame + 1).min(6),
-                EngineConfig::Fluid2d(f) => f.substeps_per_frame = (f.substeps_per_frame + 1).min(8),
+                EngineConfig::FieldVfx(f) => {
+                    f.motion_blur_samples = (f.motion_blur_samples + 1).min(4)
+                }
+                EngineConfig::CustomWgsl(w) => {
+                    w.motion_blur_samples = (w.motion_blur_samples + 1).min(4)
+                }
+                EngineConfig::CoupledVfx(c) => {
+                    c.substeps_per_frame = (c.substeps_per_frame + 1).min(6)
+                }
+                EngineConfig::Fluid2d(f) => {
+                    f.substeps_per_frame = (f.substeps_per_frame + 1).min(8)
+                }
                 EngineConfig::Sim3d(s) => s.substeps_per_frame = (s.substeps_per_frame + 1).min(4),
                 _ => {}
             }
@@ -405,10 +411,10 @@ pub fn auto_refine(
 
     let root = match out_root {
         Some(p) => p.to_path_buf(),
-        None => {
-            crate::takes::resolve_takes_root(None)
-                .join(format!("{}_refine", crate::takes::slugify(&initial_recipe.name)))
-        }
+        None => crate::takes::resolve_takes_root(None).join(format!(
+            "{}_refine",
+            crate::takes::slugify(&initial_recipe.name)
+        )),
     };
     std::fs::create_dir_all(&root)?;
 
@@ -471,7 +477,8 @@ pub fn auto_refine(
                 best_recipe = cand_recipe;
                 best_round = r;
             } else {
-                logged_notes.push("Rolled back to previous best (no candidate improved rank)".into());
+                logged_notes
+                    .push("Rolled back to previous best (no candidate improved rank)".into());
             }
 
             let a = &cand_winner.audit;

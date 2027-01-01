@@ -54,13 +54,15 @@ struct CoupledPipelines {
 }
 
 fn get_coupled_pipelines(gpu: &GpuContext) -> Result<CoupledPipelines> {
-    const _: () = assert!(std::mem::size_of::<CoupledUniform>() % 16 == 0);
+    const _: () = assert!(std::mem::size_of::<CoupledUniform>().is_multiple_of(16));
     const _: () = assert!(std::mem::size_of::<GpuParticle>() == 32);
     const _: () = assert!(std::mem::size_of::<GpuBrushKeyframe>() == 48);
 
-    let module = gpu.get_or_compile_shader("coupled_vfx_v4", "coupled_vfx", &format!(
-        "{VFX_PRELUDE_WGSL}\n{COUPLED_WGSL}"
-    ))?;
+    let module = gpu.get_or_compile_shader(
+        "coupled_vfx_v4",
+        "coupled_vfx",
+        &format!("{VFX_PRELUDE_WGSL}\n{COUPLED_WGSL}"),
+    )?;
 
     let bgl = gpu.get_or_create_bgl("coupled_v4_bgl", |dev| {
         dev.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
@@ -72,9 +74,10 @@ fn get_coupled_pipelines(gpu: &GpuContext) -> Result<CoupledPipelines> {
                     ty: wgpu::BindingType::Buffer {
                         ty: wgpu::BufferBindingType::Uniform,
                         has_dynamic_offset: true,
-                        min_binding_size: std::num::NonZeroU64::new(
-                            std::mem::size_of::<CoupledUniform>() as u64,
-                        ),
+                        min_binding_size: std::num::NonZeroU64::new(std::mem::size_of::<
+                            CoupledUniform,
+                        >()
+                            as u64),
                     },
                     count: None,
                 },
@@ -162,18 +165,90 @@ fn get_coupled_pipelines(gpu: &GpuContext) -> Result<CoupledPipelines> {
 
     Ok(CoupledPipelines {
         bgl,
-        p_init_uv: gpu.get_or_create_pipeline("coupled_v4_init", "coupled", &module, "cs_init_flow_uv", Some(&pl))?,
-        p_splat: gpu.get_or_create_pipeline("coupled_v4_splat", "coupled", &module, "cs_splat_coupled", Some(&pl))?,
-        p_forces: gpu.get_or_create_pipeline("coupled_v4_forces", "coupled", &module, "cs_forces_coupled", Some(&pl))?,
-        p_curl: gpu.get_or_create_pipeline("coupled_v4_curl", "coupled", &module, "cs_curl_coupled", Some(&pl))?,
-        p_vort: gpu.get_or_create_pipeline("coupled_v4_vort", "coupled", &module, "cs_vorticity_coupled", Some(&pl))?,
-        p_div: gpu.get_or_create_pipeline("coupled_v4_div", "coupled", &module, "cs_divergence_coupled", Some(&pl))?,
-        p_jacobi: gpu.get_or_create_pipeline("coupled_v4_jacobi", "coupled", &module, "cs_jacobi_coupled", Some(&pl))?,
-        p_proj: gpu.get_or_create_pipeline("coupled_v4_proj", "coupled", &module, "cs_project_coupled", Some(&pl))?,
-        p_advect: gpu.get_or_create_pipeline("coupled_v4_advect", "coupled", &module, "cs_advect_coupled", Some(&pl))?,
-        p_part: gpu.get_or_create_pipeline("coupled_v4_part", "coupled", &module, "cs_step_particles", Some(&pl))?,
-        p_shade: gpu.get_or_create_pipeline("coupled_v4_shade", "coupled", &module, "cs_shade_coupled", Some(&pl))?,
-        p_flow_out: gpu.get_or_create_pipeline("coupled_v4_flowout", "coupled", &module, "cs_export_flow_coupled", Some(&pl))?,
+        p_init_uv: gpu.get_or_create_pipeline(
+            "coupled_v4_init",
+            "coupled",
+            &module,
+            "cs_init_flow_uv",
+            Some(&pl),
+        )?,
+        p_splat: gpu.get_or_create_pipeline(
+            "coupled_v4_splat",
+            "coupled",
+            &module,
+            "cs_splat_coupled",
+            Some(&pl),
+        )?,
+        p_forces: gpu.get_or_create_pipeline(
+            "coupled_v4_forces",
+            "coupled",
+            &module,
+            "cs_forces_coupled",
+            Some(&pl),
+        )?,
+        p_curl: gpu.get_or_create_pipeline(
+            "coupled_v4_curl",
+            "coupled",
+            &module,
+            "cs_curl_coupled",
+            Some(&pl),
+        )?,
+        p_vort: gpu.get_or_create_pipeline(
+            "coupled_v4_vort",
+            "coupled",
+            &module,
+            "cs_vorticity_coupled",
+            Some(&pl),
+        )?,
+        p_div: gpu.get_or_create_pipeline(
+            "coupled_v4_div",
+            "coupled",
+            &module,
+            "cs_divergence_coupled",
+            Some(&pl),
+        )?,
+        p_jacobi: gpu.get_or_create_pipeline(
+            "coupled_v4_jacobi",
+            "coupled",
+            &module,
+            "cs_jacobi_coupled",
+            Some(&pl),
+        )?,
+        p_proj: gpu.get_or_create_pipeline(
+            "coupled_v4_proj",
+            "coupled",
+            &module,
+            "cs_project_coupled",
+            Some(&pl),
+        )?,
+        p_advect: gpu.get_or_create_pipeline(
+            "coupled_v4_advect",
+            "coupled",
+            &module,
+            "cs_advect_coupled",
+            Some(&pl),
+        )?,
+        p_part: gpu.get_or_create_pipeline(
+            "coupled_v4_part",
+            "coupled",
+            &module,
+            "cs_step_particles",
+            Some(&pl),
+        )?,
+        p_shade: gpu.get_or_create_pipeline(
+            "coupled_v4_shade",
+            "coupled",
+            &module,
+            "cs_shade_coupled",
+            Some(&pl),
+        )?,
+        p_flow_out: gpu.get_or_create_pipeline(
+            "coupled_v4_flowout",
+            "coupled",
+            &module,
+            "cs_export_flow_coupled",
+            Some(&pl),
+        )?,
     })
 }
 
@@ -243,11 +318,8 @@ pub fn run_v4(gpu: &GpuContext, recipe: &Recipe, cfg: &CoupledVfxConfig) -> Resu
     let is_strip = recipe.output_kind.is_strip();
 
     // Dynamic uniform ring holds all mode/substep snapshots for 1 full frame (3 modes * substeps + 2)
-    let mut ring = DynamicUniformRing::new::<CoupledUniform>(
-        gpu,
-        "coupled_uni_ring",
-        substeps * 3 + 4,
-    );
+    let mut ring =
+        DynamicUniformRing::new::<CoupledUniform>(gpu, "coupled_uni_ring", substeps * 3 + 4);
 
     let make_bg = |src: &wgpu::Buffer,
                    dst: &wgpu::Buffer,
@@ -484,7 +556,11 @@ pub fn run_v4(gpu: &GpuContext, recipe: &Recipe, cfg: &CoupledVfxConfig) -> Resu
     } else {
         cfg.warmup_steps.max(1)
     };
-    let capture_iters = if is_loop { frame_count * 2 } else { frame_count };
+    let capture_iters = if is_loop {
+        frame_count * 2
+    } else {
+        frame_count
+    };
     let total_iters = warmup + capture_iters;
     let prog_denom = if is_loop {
         frame_count as f32
@@ -498,7 +574,11 @@ pub fn run_v4(gpu: &GpuContext, recipe: &Recipe, cfg: &CoupledVfxConfig) -> Resu
     for step_idx in 0..total_iters {
         let is_capture = step_idx >= warmup;
         let cap_idx = step_idx.saturating_sub(warmup);
-        let out_slot = if is_loop { cap_idx % frame_count } else { cap_idx };
+        let out_slot = if is_loop {
+            cap_idx % frame_count
+        } else {
+            cap_idx
+        };
         let loop_blend_w = if is_loop && cap_idx >= frame_count {
             (out_slot as f32) / (frame_count as f32)
         } else {
@@ -576,47 +656,124 @@ pub fn run_v4(gpu: &GpuContext, recipe: &Recipe, cfg: &CoupledVfxConfig) -> Resu
 
         for (off0, off1, off2) in sub_offs {
             // Splat velocity
-            dispatch_bg(&mut enc, &pipes.p_splat, &bg_vel_only[vi], off0, wg_sim, wg_sim);
+            dispatch_bg(
+                &mut enc,
+                &pipes.p_splat,
+                &bg_vel_only[vi],
+                off0,
+                wg_sim,
+                wg_sim,
+            );
             vi = 1 - vi;
 
             // Splat interwoven mass + energy
-            dispatch_bg(&mut enc, &pipes.p_splat, &bg_mat_splat[mi], off1, wg_sim, wg_sim);
+            dispatch_bg(
+                &mut enc,
+                &pipes.p_splat,
+                &bg_mat_splat[mi],
+                off1,
+                wg_sim,
+                wg_sim,
+            );
             mi = 1 - mi;
 
             // Buoyancy + curl forces
-            dispatch_bg(&mut enc, &pipes.p_forces, &bg_vel_forces[vi][mi], off0, wg_sim, wg_sim);
+            dispatch_bg(
+                &mut enc,
+                &pipes.p_forces,
+                &bg_vel_forces[vi][mi],
+                off0,
+                wg_sim,
+                wg_sim,
+            );
             vi = 1 - vi;
 
             // Curl + vorticity confinement
-            dispatch_bg(&mut enc, &pipes.p_curl, &bg_vel_only[vi], off0, wg_sim, wg_sim);
+            dispatch_bg(
+                &mut enc,
+                &pipes.p_curl,
+                &bg_vel_only[vi],
+                off0,
+                wg_sim,
+                wg_sim,
+            );
             vi = 1 - vi;
-            dispatch_bg(&mut enc, &pipes.p_vort, &bg_vel_only[vi], off0, wg_sim, wg_sim);
+            dispatch_bg(
+                &mut enc,
+                &pipes.p_vort,
+                &bg_vel_only[vi],
+                off0,
+                wg_sim,
+                wg_sim,
+            );
             vi = 1 - vi;
 
             // Divergence
-            dispatch_bg(&mut enc, &pipes.p_div, &bg_vel_only[vi], off0, wg_sim, wg_sim);
+            dispatch_bg(
+                &mut enc,
+                &pipes.p_div,
+                &bg_vel_only[vi],
+                off0,
+                wg_sim,
+                wg_sim,
+            );
             vi = 1 - vi;
 
             // Batched Jacobi pressure solve
             for _ in 0..pressure_iters {
-                dispatch_bg(&mut enc, &pipes.p_jacobi, &bg_jacobi[pi][vi], off0, wg_sim, wg_sim);
+                dispatch_bg(
+                    &mut enc,
+                    &pipes.p_jacobi,
+                    &bg_jacobi[pi][vi],
+                    off0,
+                    wg_sim,
+                    wg_sim,
+                );
                 pi = 1 - pi;
             }
 
             // Projection
-            dispatch_bg(&mut enc, &pipes.p_proj, &bg_vel_proj[vi][pi], off0, wg_sim, wg_sim);
+            dispatch_bg(
+                &mut enc,
+                &pipes.p_proj,
+                &bg_vel_proj[vi][pi],
+                off0,
+                wg_sim,
+                wg_sim,
+            );
             vi = 1 - vi;
 
             // Advect velocity
-            dispatch_bg(&mut enc, &pipes.p_advect, &bg_vel_advect[vi], off0, wg_sim, wg_sim);
+            dispatch_bg(
+                &mut enc,
+                &pipes.p_advect,
+                &bg_vel_advect[vi],
+                off0,
+                wg_sim,
+                wg_sim,
+            );
             vi = 1 - vi;
 
             // Advect interwoven matter
-            dispatch_bg(&mut enc, &pipes.p_advect, &bg_mat_advect[mi][vi], off1, wg_sim, wg_sim);
+            dispatch_bg(
+                &mut enc,
+                &pipes.p_advect,
+                &bg_mat_advect[mi][vi],
+                off1,
+                wg_sim,
+                wg_sim,
+            );
             mi = 1 - mi;
 
             // Advect dual-phase flowmap UVs
-            dispatch_bg(&mut enc, &pipes.p_advect, &bg_flow_advect[fi][vi], off2, wg_sim, wg_sim);
+            dispatch_bg(
+                &mut enc,
+                &pipes.p_advect,
+                &bg_flow_advect[fi][vi],
+                off2,
+                wg_sim,
+                wg_sim,
+            );
             fi = 1 - fi;
 
             // Step Lagrangian particles
@@ -624,9 +781,23 @@ pub fn run_v4(gpu: &GpuContext, recipe: &Recipe, cfg: &CoupledVfxConfig) -> Resu
         }
 
         if let Some(s_off) = shade_off {
-            dispatch_bg(&mut enc, &pipes.p_shade, &bg_shade[mi][vi][fi], s_off, wg_w, wg_h);
+            dispatch_bg(
+                &mut enc,
+                &pipes.p_shade,
+                &bg_shade[mi][vi][fi],
+                s_off,
+                wg_w,
+                wg_h,
+            );
             if let Some(ref fl_bgs) = bg_flow_out {
-                dispatch_bg(&mut enc, &pipes.p_flow_out, &fl_bgs[mi][vi], s_off, wg_w, wg_h);
+                dispatch_bg(
+                    &mut enc,
+                    &pipes.p_flow_out,
+                    &fl_bgs[mi][vi],
+                    s_off,
+                    wg_w,
+                    wg_h,
+                );
             }
         }
 

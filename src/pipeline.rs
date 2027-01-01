@@ -112,7 +112,8 @@ pub fn export_evaluated(
                 .save(dir.join("preview_daylight.png"))
         });
         let j_board = s.spawn(|| {
-            preview::build_vision_board_v4(atlas, recipe, &audit).save(dir.join("preview_board.png"))
+            preview::build_vision_board_v4(atlas, recipe, &audit)
+                .save(dir.join("preview_board.png"))
         });
         let j_gif = s.spawn(|| {
             preview::save_animated_gifs_pair(
@@ -189,7 +190,7 @@ pub fn export_evaluated(
 }
 
 pub fn ffmpeg_available() -> bool {
-    std::process::Command::new("ffmpeg")
+    crate::util::quiet_command("ffmpeg")
         .arg("-version")
         .stdout(std::process::Stdio::null())
         .stderr(std::process::Stdio::null())

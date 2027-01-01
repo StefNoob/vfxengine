@@ -1,10 +1,10 @@
 {
   "mcpServers": {
     "vfxengine": {
-      "command": "c:\\vfxengine\\target\\release\\vfxengine.exe",
+      "command": "vfxengine",
       "args": ["mcp"],
       "env": {
-        "VFXENGINE_TAKES_DIR": "c:\\vfxengine\\takes"
+        "VFXENGINE_TAKES_DIR": "takes"
       }
     }
   }

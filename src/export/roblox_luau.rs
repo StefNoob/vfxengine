@@ -149,15 +149,13 @@ fn fmt_color_seq(recipe: &Recipe) -> String {
     format!("ColorSequence.new({{\n\t{}\n}})", items.join(",\n\t"))
 }
 
-fn fmt_number_seq(
-    raw: Vec<(f32, f32)>,
-    default_val: f32,
-    min_val: f32,
-    max_val: f32,
-) -> String {
+fn fmt_number_seq(raw: Vec<(f32, f32)>, default_val: f32, min_val: f32, max_val: f32) -> String {
     let pts = normalize_sequence_points(raw);
     if pts.is_empty() {
-        return format!("NumberSequence.new({:.3})", default_val.clamp(min_val, max_val));
+        return format!(
+            "NumberSequence.new({:.3})",
+            default_val.clamp(min_val, max_val)
+        );
     }
     let items: Vec<String> = pts
         .into_iter()
@@ -295,7 +293,11 @@ fn emit_particle_emitter_props(recipe: &Recipe, var: &str, indent: &str) -> Stri
         }
         out.push_str(&format!(
             "{indent}{var}.FlipbookStartRandom = {}\n",
-            if r.flipbook_start_random { "true" } else { "false" }
+            if r.flipbook_start_random {
+                "true"
+            } else {
+                "false"
+            }
         ));
     }
     out.push_str(&format!(
@@ -327,7 +329,9 @@ fn emit_particle_emitter_props(recipe: &Recipe, var: &str, indent: &str) -> Stri
         if r.locked_to_part { "true" } else { "false" }
     ));
     out.push_str(&format!("{indent}{var}.Orientation = {orientation}\n"));
-    out.push_str(&format!("{indent}{var}.EmissionDirection = {emission_dir}\n"));
+    out.push_str(&format!(
+        "{indent}{var}.EmissionDirection = {emission_dir}\n"
+    ));
     out.push_str(&format!("{indent}{var}.Shape = {shape}\n"));
     out.push_str(&format!("{indent}{var}.ZOffset = {:.3}\n", r.z_offset));
     out.push_str(&format!(
@@ -340,7 +344,10 @@ fn emit_particle_emitter_props(recipe: &Recipe, var: &str, indent: &str) -> Stri
         "{indent}{var}.Acceleration = Vector3.new({:.3}, {:.3}, {:.3})\n",
         r.acceleration[0], r.acceleration[1], r.acceleration[2]
     ));
-    out.push_str(&format!("{indent}{var}.Color = {}\n", fmt_color_seq(recipe)));
+    out.push_str(&format!(
+        "{indent}{var}.Color = {}\n",
+        fmt_color_seq(recipe)
+    ));
     out.push_str(&format!(
         "{indent}{var}.Transparency = {}\n",
         fmt_transparency_seq(&r.transparency_curve)
@@ -357,7 +364,8 @@ fn emit_particle_emitter_props(recipe: &Recipe, var: &str, indent: &str) -> Stri
 }
 
 pub fn generate_roblox_luau(recipe: &Recipe, asset_id_override: Option<&str>) -> String {
-    let asset_id = escape_luau_str(asset_id_override.unwrap_or("rbxassetid://REPLACE_WITH_UPLOADED_ID"));
+    let asset_id =
+        escape_luau_str(asset_id_override.unwrap_or("rbxassetid://REPLACE_WITH_UPLOADED_ID"));
     let name_esc = escape_luau_str(&recipe.name);
     let safe_name = safe_ident(&recipe.name);
     let (atlas_w, atlas_h, _, _) = recipe.atlas_dimensions();
@@ -567,7 +575,8 @@ return emitter
 /// Supports `AbilityVFX.playAt(cframeOrPartOrAttachment, options)` + backwards-compatible `AbilityVFX.Cast(origin, assetId)`,
 /// opt-in CoreFlash & animated PointLight, and graceful `Enabled = false` loop shutdown before `Debris:AddItem`.
 pub fn generate_roblox_ability_luau(recipe: &Recipe, asset_id_override: Option<&str>) -> String {
-    let asset_id = escape_luau_str(asset_id_override.unwrap_or("rbxassetid://REPLACE_WITH_UPLOADED_ID"));
+    let asset_id =
+        escape_luau_str(asset_id_override.unwrap_or("rbxassetid://REPLACE_WITH_UPLOADED_ID"));
     let name_esc = escape_luau_str(&recipe.name);
     let safe_name = safe_ident(&recipe.name);
     let (ar, ag, ab) = accent_rgb(recipe);
@@ -755,14 +764,13 @@ pub fn generate_roblox_ability_luau(recipe: &Recipe, asset_id_override: Option<&
             )
         }
     } else {
-        format!(
-            r#"	task.delay(duration, function()
+        r#"	task.delay(duration, function()
 		if main.Parent and main:IsA("Beam") or main:IsA("Trail") then
 			main.Enabled = false
 		end
 	end)
 	Debris:AddItem(cleanupTarget, duration + 0.5)"#
-        )
+            .to_string()
     };
 
     format!(
@@ -870,7 +878,12 @@ return AbilityVFX
 // Roblox Studio Drag-and-Drop XML Model Exporter (.rbxmx)
 // ---------------------------------------------------------------------------
 
-fn fmt_rbxmx_number_seq(raw: Vec<(f32, f32)>, default_val: f32, min_val: f32, max_val: f32) -> String {
+fn fmt_rbxmx_number_seq(
+    raw: Vec<(f32, f32)>,
+    default_val: f32,
+    min_val: f32,
+    max_val: f32,
+) -> String {
     let pts = normalize_sequence_points(raw);
     if pts.is_empty() {
         let v = default_val.clamp(min_val, max_val);
@@ -1157,7 +1170,11 @@ pub fn generate_rbxmx(recipe: &Recipe, asset_id_placeholder: &str) -> String {
           </Properties>
         </Item>
       </Item>"#,
-                start_rand = if r.flipbook_start_random { "true" } else { "false" },
+                start_rand = if r.flipbook_start_random {
+                    "true"
+                } else {
+                    "false"
+                },
                 le = r.light_emission.clamp(0.0, 1.0),
                 li = r.light_influence.clamp(0.0, 1.0),
                 br = r.brightness.clamp(0.0, 10.0),
@@ -1208,7 +1225,7 @@ pub fn generate_rbxmx(recipe: &Recipe, asset_id_placeholder: &str) -> String {
 const B64_CHARS: &[u8; 64] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
 
 pub fn encode_base64(input: &[u8]) -> String {
-    let mut out = String::with_capacity((input.len() + 2) / 3 * 4);
+    let mut out = String::with_capacity(input.len().div_ceil(3) * 4);
     let mut i = 0;
     while i < input.len() {
         let b0 = input[i] as u32;
@@ -1246,11 +1263,8 @@ pub fn decode_base64(input: &str) -> Result<Vec<u8>> {
     for (i, &c) in B64_CHARS.iter().enumerate() {
         table[c as usize] = i as u8;
     }
-    let bytes: Vec<u8> = input
-        .bytes()
-        .filter(|b| !b.is_ascii_whitespace())
-        .collect();
-    if bytes.len() % 4 != 0 {
+    let bytes: Vec<u8> = input.bytes().filter(|b| !b.is_ascii_whitespace()).collect();
+    if !bytes.len().is_multiple_of(4) {
         return Err(anyhow!("Invalid Base64 length {}", bytes.len()));
     }
     let mut out = Vec::with_capacity((bytes.len() / 4) * 3);
@@ -1288,8 +1302,8 @@ pub fn decode_base64(input: &str) -> Result<Vec<u8>> {
 /// Compresses raw RGBA8 pixel bytes with Zstd level 9 and encodes as Base64 for
 /// Roblox Studio's native `EncodingService:Base64Decode` + `EncodingService:DecompressBuffer`.
 pub fn encode_rgba_zstd_b64(rgba: &[u8]) -> Result<String> {
-    let compressed = zstd::bulk::compress(rgba, 9)
-        .map_err(|e| anyhow!("Zstd compression failed: {e}"))?;
+    let compressed =
+        zstd::bulk::compress(rgba, 9).map_err(|e| anyhow!("Zstd compression failed: {e}"))?;
     Ok(encode_base64(&compressed))
 }
 
@@ -1420,15 +1434,18 @@ fn downsample_box_preserve_bleed(img: &RgbaImage, target_w: u32, target_h: u32) 
             }
             let cnt = cnt.max(1);
             let a_out = (sa / cnt) as u8;
-            let (r_out, g_out, b_out) = if w_a > 0 {
-                ((sr_a / w_a) as u8, (sg_a / w_a) as u8, (sb_a / w_a) as u8)
-            } else {
-                // Preserve alpha-bled RGB even where a_out == 0!
-                (
+            let (r_out, g_out, b_out) = match (
+                sr_a.checked_div(w_a),
+                sg_a.checked_div(w_a),
+                sb_a.checked_div(w_a),
+            ) {
+                (Some(r), Some(g), Some(b)) => (r as u8, g as u8, b as u8),
+                _ => (
+                    // Preserve alpha-bled RGB even where a_out == 0!
                     (sr_all / cnt) as u8,
                     (sg_all / cnt) as u8,
                     (sb_all / cnt) as u8,
-                )
+                ),
             };
             out.put_pixel(tx, ty, image::Rgba([r_out, g_out, b_out, a_out]));
         }
@@ -1439,7 +1456,8 @@ fn downsample_box_preserve_bleed(img: &RgbaImage, target_w: u32, target_h: u32) 
 pub fn generate_editable_image_preview_luau(atlas: &RgbaImage, recipe: &Recipe) -> String {
     let (pw, ph) = editable_preview_dims(atlas, recipe);
     let small = downsample_box_preserve_bleed(atlas, pw, ph);
-    let b64 = encode_rgba_zstd_b64(small.as_raw()).unwrap_or_else(|_| encode_base64(small.as_raw()));
+    let b64 =
+        encode_rgba_zstd_b64(small.as_raw()).unwrap_or_else(|_| encode_base64(small.as_raw()));
     let name_esc = escape_luau_str(&recipe.name);
     let safe_name = safe_ident(&recipe.name);
     let r = &recipe.roblox;
@@ -1613,6 +1631,7 @@ return {{ emitter = emitter, editable = editable, part = part }}
 /// Zero-upload side-by-side 3D A/B comparator inside Roblox Studio using 256x256 Zstd+Base64 EditableImages.
 /// Preserves full per-take Roblox properties (Color, LightInfluence, Brightness, Orientation, Custom grids)
 /// and replays OneShot effects synchronized side-by-side until deleted!
+#[allow(clippy::too_many_arguments)]
 pub fn generate_ab_editable_preview_luau(
     atlas_a: &RgbaImage,
     recipe_a: &Recipe,
@@ -1627,8 +1646,10 @@ pub fn generate_ab_editable_preview_luau(
     let (wb, hb) = editable_preview_dims(atlas_b, recipe_b);
     let small_a = downsample_box_preserve_bleed(atlas_a, wa, ha);
     let small_b = downsample_box_preserve_bleed(atlas_b, wb, hb);
-    let b64_a = encode_rgba_zstd_b64(small_a.as_raw()).unwrap_or_else(|_| encode_base64(small_a.as_raw()));
-    let b64_b = encode_rgba_zstd_b64(small_b.as_raw()).unwrap_or_else(|_| encode_base64(small_b.as_raw()));
+    let b64_a =
+        encode_rgba_zstd_b64(small_a.as_raw()).unwrap_or_else(|_| encode_base64(small_a.as_raw()));
+    let b64_b =
+        encode_rgba_zstd_b64(small_b.as_raw()).unwrap_or_else(|_| encode_base64(small_b.as_raw()));
 
     let label_a = escape_luau_str(&format!(
         "A: {} ({}/100 | line {:.1})",
@@ -1831,8 +1852,14 @@ mod tests {
         r.color_mode = ColorMode::Tintable;
         r.roblox.color_curve.clear();
         r.palette = vec![
-            ColorStop { pos: 0.0, color: [0.05, 0.05, 0.05] }, // cool soot
-            ColorStop { pos: 1.0, color: [1.0, 0.95, 0.80] },  // white-hot core
+            ColorStop {
+                pos: 0.0,
+                color: [0.05, 0.05, 0.05],
+            }, // cool soot
+            ColorStop {
+                pos: 1.0,
+                color: [1.0, 0.95, 0.80],
+            }, // white-hot core
         ];
         let luau = generate_roblox_luau(&r, None);
         // Birth (0.000) must start white-hot (255, 242, 204), death (1.000) dark soot (13, 13, 13)
@@ -1864,8 +1891,14 @@ mod tests {
 
         let smoke = preset_recipe("rolling_smoke").unwrap();
         let smoke_ability = generate_roblox_ability_luau(&smoke, None);
-        assert!(!smoke_ability.contains("CoreFlash"), "smoke should NOT spawn CoreFlash");
-        assert!(!smoke_ability.contains("PointLight"), "smoke should NOT spawn PointLight");
+        assert!(
+            !smoke_ability.contains("CoreFlash"),
+            "smoke should NOT spawn CoreFlash"
+        );
+        assert!(
+            !smoke_ability.contains("PointLight"),
+            "smoke should NOT spawn PointLight"
+        );
         assert!(smoke_ability.contains("function AbilityVFX.playAt("));
         let smoke_xml = generate_rbxmx(&smoke, "rbxassetid://999");
         assert!(smoke_xml.contains("<Item class=\"ParticleEmitter\""));

@@ -165,7 +165,10 @@ fn safe_device_limits(avail: &wgpu::Limits) -> wgpu::Limits {
     let mut lim = avail.clone();
     // Cap absurdly huge allocations while allowing up to 512 MiB on modern GPUs if supported.
     let target_storage = (512u32 * 1024 * 1024).min(avail.max_storage_buffer_binding_size);
-    lim.max_storage_buffer_binding_size = target_storage.max(def.max_storage_buffer_binding_size.min(avail.max_storage_buffer_binding_size));
+    lim.max_storage_buffer_binding_size = target_storage.max(
+        def.max_storage_buffer_binding_size
+            .min(avail.max_storage_buffer_binding_size),
+    );
     let target_buf = (512u64 * 1024 * 1024).min(avail.max_buffer_size);
     lim.max_buffer_size = target_buf.max(def.max_buffer_size.min(avail.max_buffer_size));
     lim
@@ -218,9 +221,8 @@ impl GpuContext {
                         break;
                     }
                 }
-                let a = found.ok_or_else(|| {
-                    anyhow!("No wgpu adapter matched VFXENGINE_ADAPTER='{ov}'")
-                })?;
+                let a = found
+                    .ok_or_else(|| anyhow!("No wgpu adapter matched VFXENGINE_ADAPTER='{ov}'"))?;
                 (a, false)
             }
         } else {
@@ -295,7 +297,7 @@ impl GpuContext {
             .min_uniform_buffer_offset_alignment
             .max(16) as u64;
         let sz = std::mem::size_of::<T>() as u64;
-        ((sz + align - 1) / align) * align
+        sz.div_ceil(align) * align
     }
 
     /// Safely compiles a WGSL shader module without panicking on syntax or validation errors.
@@ -390,7 +392,7 @@ impl GpuContext {
     pub fn create_uniform_buffer<T: Pod>(&self, label: &str, data: &T) -> wgpu::Buffer {
         let size = std::mem::size_of::<T>();
         debug_assert!(
-            size % 16 == 0,
+            size.is_multiple_of(16),
             "Uniform buffer {label} size ({size}) must be a multiple of 16 bytes"
         );
         self.device
@@ -527,7 +529,7 @@ pub fn render_atlas_v4(ctx: &GpuContext, recipe: &Recipe) -> Result<GpuRenderV4>
 }
 
 pub fn div_ceil(n: u32, d: u32) -> u32 {
-    (n + d - 1) / d
+    n.div_ceil(d)
 }
 
 #[cfg(test)]
@@ -540,16 +542,30 @@ mod tests {
 
     #[test]
     fn gpu_pipeline_cache_and_v4_engines_smoke() {
+        if std::env::var_os("VFXENGINE_SKIP_GPU_TESTS").is_some() {
+            return;
+        }
         let gpu = GpuContext::new().expect("GPU or WARP fallback must initialize");
 
         // 1. Pipeline & shader cache returns identical Arc on repeat lookup
         let m1 = gpu
-            .get_or_compile_shader("test_cache_post", "post_bloom", include_str!("../shaders/post_bloom.wgsl"))
+            .get_or_compile_shader(
+                "test_cache_post",
+                "post_bloom",
+                include_str!("../shaders/post_bloom.wgsl"),
+            )
             .expect("post_bloom.wgsl must compile");
         let m2 = gpu
-            .get_or_compile_shader("test_cache_post", "post_bloom", include_str!("../shaders/post_bloom.wgsl"))
+            .get_or_compile_shader(
+                "test_cache_post",
+                "post_bloom",
+                include_str!("../shaders/post_bloom.wgsl"),
+            )
             .expect("cached post_bloom must return");
-        assert!(Arc::ptr_eq(&m1, &m2), "Shader module cache must reuse compiled Arc");
+        assert!(
+            Arc::ptr_eq(&m1, &m2),
+            "Shader module cache must reuse compiled Arc"
+        );
 
         // 2. CoupledVfx with custom gestures + Loop + flowmap + normal map + GPU framing
         let mut r_coupled = preset_recipe("coupled_sakuga_slash").expect("preset exists");
@@ -586,10 +602,16 @@ mod tests {
             ];
         }
         let out_c = render_atlas_v4(&gpu, &r_coupled).expect("coupled_vfx V4 must render");
-        assert_eq!((out_c.atlas_w, out_c.atlas_h, out_c.tile_w, out_c.tile_h), (256, 256, 128, 128));
+        assert_eq!(
+            (out_c.atlas_w, out_c.atlas_h, out_c.tile_w, out_c.tile_h),
+            (256, 256, 128, 128)
+        );
         assert!(out_c.flowmap.is_some(), "flowmap must be exported");
         assert!(out_c.normal_map.is_some(), "normal_map must be exported");
-        assert!(out_c.atlas.pixels().any(|p| p[3] > 20), "coupled atlas must have visible pixels");
+        assert!(
+            out_c.atlas.pixels().any(|p| p[3] > 20),
+            "coupled atlas must have visible pixels"
+        );
 
         // 3. Sim3d with cel_shading + camera rig + Loop
         let mut r_s3d = preset_recipe("sim3d_fire_explosion").expect("preset exists");
@@ -608,7 +630,10 @@ mod tests {
             s.camera_pitch = 15.0;
         }
         let out_s3d = render_atlas_v4(&gpu, &r_s3d).expect("sim3d V4 must render");
-        assert!(out_s3d.atlas.pixels().any(|p| p[3] > 20), "sim3d cel atlas must have visible pixels");
+        assert!(
+            out_s3d.atlas.pixels().any(|p| p[3] > 20),
+            "sim3d cel atlas must have visible pixels"
+        );
 
         // 4. Fluid2d with viscosity + Loop + bloom disabled (no bloom buffer alloc!)
         let mut r_fl = preset_recipe("fluid_burst_ink").expect("preset exists");
@@ -625,7 +650,10 @@ mod tests {
         }
         let out_fl = render_atlas_v4(&gpu, &r_fl).expect("fluid2d V4 must render");
         assert!(out_fl.flowmap.is_some());
-        assert!(out_fl.atlas.pixels().any(|p| p[3] > 20), "fluid2d atlas must have visible pixels");
+        assert!(
+            out_fl.atlas.pixels().any(|p| p[3] > 20),
+            "fluid2d atlas must have visible pixels"
+        );
 
         // 5. BeamStrip (512x128 seamless horizontal tiling) + Decal (1x1 non-empty) + Custom 4x2 rectangular
         let mut r_beam = preset_recipe("energy_beam_strip").expect("preset exists");
@@ -633,7 +661,10 @@ mod tests {
         r_beam.output_kind = OutputKind::BeamStrip;
         let out_beam = render_atlas_v4(&gpu, &r_beam).expect("beam strip must render");
         assert_eq!((out_beam.atlas_w, out_beam.atlas_h), (512, 128));
-        assert!(out_beam.atlas.pixels().any(|p| p[3] > 40), "beam strip must be visible");
+        assert!(
+            out_beam.atlas.pixels().any(|p| p[3] > 40),
+            "beam strip must be visible"
+        );
         // Verify horizontal seamlessness: left edge col 0 vs right edge col w-1
         let mut edge_diff_sum = 0.0f64;
         for y in 0..out_beam.atlas_h {
@@ -654,7 +685,10 @@ mod tests {
         r_decal.output_kind = OutputKind::Decal;
         let out_decal = render_atlas_v4(&gpu, &r_decal).expect("decal must render");
         assert_eq!((out_decal.atlas_w, out_decal.atlas_h), (256, 256));
-        assert!(out_decal.atlas.pixels().any(|p| p[3] > 40), "1x1 decal must not be blank");
+        assert!(
+            out_decal.atlas.pixels().any(|p| p[3] > 40),
+            "1x1 decal must not be blank"
+        );
 
         // 6. Volumetric3d Loop + Tintable peak normalization + rectangular Custom 4x2
         let mut r_vol = preset_recipe("tintable_smoke_puff").expect("preset exists");
@@ -668,7 +702,15 @@ mod tests {
             v.ssaa = 1;
         }
         let out_vol = render_atlas_v4(&gpu, &r_vol).expect("volumetric3d V4 must render");
-        assert_eq!((out_vol.atlas_w, out_vol.atlas_h, out_vol.tile_w, out_vol.tile_h), (512, 256, 128, 128));
+        assert_eq!(
+            (
+                out_vol.atlas_w,
+                out_vol.atlas_h,
+                out_vol.tile_w,
+                out_vol.tile_h
+            ),
+            (512, 256, 128, 128)
+        );
         let max_rgb = out_vol
             .atlas
             .pixels()

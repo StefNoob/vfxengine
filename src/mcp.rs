@@ -17,7 +17,7 @@ use std::path::{Path, PathBuf};
 
 const PROTOCOL_VERSION: &str = "2024-11-05";
 
-const SKILL_MD: &str = include_str!("../skills/roblox-vfx-flipbook/SKILL.md");
+pub const SKILL_MD: &str = include_str!("../skills/roblox-vfx-flipbook/SKILL.md");
 
 struct McpState {
     gpu: Option<GpuContext>,
@@ -202,15 +202,27 @@ fn recipe_from_args(args: &Value) -> Result<Recipe> {
 
 fn call_tool(state: &mut McpState, name: &str, args: &Value) -> Result<Value> {
     match name {
-        "vfx_doctor" => {
-            let gpu = state.get_gpu()?;
-            Ok(json!({
+        "vfx_doctor" => Ok(match state.get_gpu() {
+            Ok(gpu) => json!({
+                "healthy": true,
                 "gpu": gpu.info,
                 "ffmpeg_available": ffmpeg_available(),
                 "version": env!("CARGO_PKG_VERSION"),
                 "presets_count": list_presets().len()
-            }))
-        }
+            }),
+            Err(e) => json!({
+                "healthy": false,
+                "gpu": Value::Null,
+                "gpu_error": format!("{e:#}"),
+                "hints": [
+                    "Update GPU drivers or install Vulkan drivers (Linux: mesa-vulkan-drivers).",
+                    "Set VFXENGINE_BACKEND=dx12|vulkan|metal|gl or VFXENGINE_ADAPTER=fallback."
+                ],
+                "ffmpeg_available": ffmpeg_available(),
+                "version": env!("CARGO_PKG_VERSION"),
+                "presets_count": list_presets().len()
+            }),
+        }),
         "vfx_list_presets" => Ok(json!({ "presets": list_presets() })),
         "vfx_render_preset" => {
             let preset = args
@@ -363,8 +375,14 @@ fn call_tool(state: &mut McpState, name: &str, args: &Value) -> Result<Value> {
             let luau = match kind {
                 "emitter" => roblox_luau::generate_roblox_luau(&recipe, asset_id),
                 "ability" => roblox_luau::generate_roblox_ability_luau(&recipe, asset_id),
-                "rbxmx" => roblox_luau::generate_rbxmx(&recipe, asset_id.unwrap_or(ASSET_PLACEHOLDER)),
-                other => return Err(anyhow!("Unknown kind '{other}'. Use emitter, ability, or rbxmx.")),
+                "rbxmx" => {
+                    roblox_luau::generate_rbxmx(&recipe, asset_id.unwrap_or(ASSET_PLACEHOLDER))
+                }
+                other => {
+                    return Err(anyhow!(
+                        "Unknown kind '{other}'. Use emitter, ability, or rbxmx."
+                    ))
+                }
             };
             Ok(json!({ "kind": kind, "luau": luau }))
         }
@@ -380,7 +398,10 @@ fn call_tool(state: &mut McpState, name: &str, args: &Value) -> Result<Value> {
                 .get("take_dir")
                 .and_then(|v| v.as_str())
                 .ok_or_else(|| anyhow!("Missing required argument 'take_dir'"))?;
-            let view = args.get("view").and_then(|v| v.as_str()).unwrap_or("vision_board");
+            let view = args
+                .get("view")
+                .and_then(|v| v.as_str())
+                .unwrap_or("vision_board");
             let file = match view {
                 "vision_board" => "preview_board.png",
                 "contact_sheet" => "contact_sheet.png",
@@ -443,8 +464,14 @@ fn call_tool(state: &mut McpState, name: &str, args: &Value) -> Result<Value> {
                 return Err(anyhow!("Provide either 'preset' or 'recipe'"));
             };
             let rounds = args.get("rounds").and_then(|v| v.as_u64()).unwrap_or(3) as u32;
-            let target = args.get("target_score").and_then(|v| v.as_u64()).unwrap_or(92) as u32;
-            let out_dir = args.get("out_dir").and_then(|v| v.as_str()).map(PathBuf::from);
+            let target = args
+                .get("target_score")
+                .and_then(|v| v.as_u64())
+                .unwrap_or(92) as u32;
+            let out_dir = args
+                .get("out_dir")
+                .and_then(|v| v.as_str())
+                .map(PathBuf::from);
             let gpu = state.get_gpu()?;
             let (report, winner) = auto_refine(gpu, &rec, rounds, target, out_dir.as_deref())?;
             Ok(json!({ "report": report, "winner": winner }))
@@ -469,17 +496,35 @@ fn call_tool(state: &mut McpState, name: &str, args: &Value) -> Result<Value> {
             Ok(out)
         }
         "vfx_ab_editable_preview_luau" => {
-            let dir_a = PathBuf::from(args.get("take_a").and_then(|v| v.as_str()).ok_or_else(|| anyhow!("Missing 'take_a'"))?);
-            let dir_b = PathBuf::from(args.get("take_b").and_then(|v| v.as_str()).ok_or_else(|| anyhow!("Missing 'take_b'"))?);
-            let rec_a: Recipe = serde_json::from_str(&std::fs::read_to_string(dir_a.join("recipe.json"))?)?;
-            let rec_b: Recipe = serde_json::from_str(&std::fs::read_to_string(dir_b.join("recipe.json"))?)?;
-            let man_a: TakeManifest = serde_json::from_str(&std::fs::read_to_string(dir_a.join("manifest.json"))?)?;
-            let man_b: TakeManifest = serde_json::from_str(&std::fs::read_to_string(dir_b.join("manifest.json"))?)?;
+            let dir_a = PathBuf::from(
+                args.get("take_a")
+                    .and_then(|v| v.as_str())
+                    .ok_or_else(|| anyhow!("Missing 'take_a'"))?,
+            );
+            let dir_b = PathBuf::from(
+                args.get("take_b")
+                    .and_then(|v| v.as_str())
+                    .ok_or_else(|| anyhow!("Missing 'take_b'"))?,
+            );
+            let rec_a: Recipe =
+                serde_json::from_str(&std::fs::read_to_string(dir_a.join("recipe.json"))?)?;
+            let rec_b: Recipe =
+                serde_json::from_str(&std::fs::read_to_string(dir_b.join("recipe.json"))?)?;
+            let man_a: TakeManifest =
+                serde_json::from_str(&std::fs::read_to_string(dir_a.join("manifest.json"))?)?;
+            let man_b: TakeManifest =
+                serde_json::from_str(&std::fs::read_to_string(dir_b.join("manifest.json"))?)?;
             let img_a = image::open(dir_a.join("flipbook.png"))?.to_rgba8();
             let img_b = image::open(dir_b.join("flipbook.png"))?.to_rgba8();
             let luau = roblox_luau::generate_ab_editable_preview_luau(
-                &img_a, &rec_a, man_a.audit_score, man_a.lineiness_score,
-                &img_b, &rec_b, man_b.audit_score, man_b.lineiness_score,
+                &img_a,
+                &rec_a,
+                man_a.audit_score,
+                man_a.lineiness_score,
+                &img_b,
+                &rec_b,
+                man_b.audit_score,
+                man_b.lineiness_score,
             );
             Ok(json!({ "luau": luau }))
         }
@@ -683,7 +728,8 @@ mod tests {
         assert_eq!(script[0]["text"], "print(1)");
         assert!(!script[1]["text"].as_str().unwrap().contains("print(1)"));
 
-        let image = tool_content(json!({ "view": "daylight", "image_png_base64": "AAAA" })).unwrap();
+        let image =
+            tool_content(json!({ "view": "daylight", "image_png_base64": "AAAA" })).unwrap();
         assert_eq!(image[0]["type"], "image");
         assert!(!image[1]["text"].as_str().unwrap().contains("AAAA"));
     }
@@ -698,10 +744,15 @@ mod tests {
         for tool in tool_definitions().as_array().unwrap() {
             let name = tool["name"].as_str().unwrap();
             // Invalid arguments on purpose: we only care that the name is routed.
-            if matches!(name, "vfx_doctor" | "vfx_start_preview_app" | "vfx_list_takes" | "vfx_list_presets") {
+            if matches!(
+                name,
+                "vfx_doctor" | "vfx_start_preview_app" | "vfx_list_takes" | "vfx_list_presets"
+            ) {
                 continue;
             }
-            let err = call_tool(&mut state, name, &json!({})).unwrap_err().to_string();
+            let err = call_tool(&mut state, name, &json!({}))
+                .unwrap_err()
+                .to_string();
             assert!(!err.starts_with("Unknown tool"), "{name} is not dispatched");
         }
     }

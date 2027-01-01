@@ -238,8 +238,7 @@ fn eval_daylight_against_bg(
 
     let bg_luma = luma_rgb(bg[0], bg[1], bg[2]);
     let c_luma = luma_rgb(cr, cg, cb);
-    let chroma_diff =
-        ((cr - bg[0]).abs() + (cg - bg[1]).abs() + (cb - bg[2]).abs()) / 3.0;
+    let chroma_diff = ((cr - bg[0]).abs() + (cg - bg[1]).abs() + (cb - bg[2]).abs()) / 3.0;
     let raw_diff = (c_luma - bg_luma).abs() * 1.35 + chroma_diff * 1.05;
 
     // Penalize additive / high-brightness white washout over bright skies:
@@ -350,7 +349,8 @@ fn analyze_frame(
             sig[y as usize * tw + x as usize] = (luma * af).max(af * 0.65);
 
             if af > 0.10 {
-                let c_sky = eval_daylight_against_bg(rf, gf, bf, af, sky, light_emission, brightness);
+                let c_sky =
+                    eval_daylight_against_bg(rf, gf, bf, af, sky, light_emission, brightness);
                 let c_snow =
                     eval_daylight_against_bg(rf, gf, bf, af, overcast, light_emission, brightness);
                 sky_sum += c_sky * af;
@@ -389,8 +389,7 @@ fn analyze_frame(
 
     // Medial-axis thickness spectrum on alpha-weighted core mask (a > 96, falling back to 48 if faint)
     let core_thresh = if max_alpha >= 120 { 96u8 } else { 40u8 };
-    let (core_dist, core_diam) =
-        compute_thickness_norm_thresh(atlas, ox, oy, cw, ch, core_thresh);
+    let (core_dist, core_diam) = compute_thickness_norm_thresh(atlas, ox, oy, cw, ch, core_thresh);
 
     let mut perim_cnt = 0usize;
     for y in 0..th {
@@ -579,7 +578,9 @@ fn analyze_frame(
                 for &k in &scales {
                     let rh = s0 - 0.5 * (sample_sig(x - k, y) + sample_sig(x + k, y));
                     let rv = s0 - 0.5 * (sample_sig(x, y - k) + sample_sig(x, y + k));
-                    let kd = ((k as f32) * std::f32::consts::FRAC_1_SQRT_2).round().max(1.0) as i32;
+                    let kd = ((k as f32) * std::f32::consts::FRAC_1_SQRT_2)
+                        .round()
+                        .max(1.0) as i32;
                     let rd1 = s0 - 0.5 * (sample_sig(x - kd, y - kd) + sample_sig(x + kd, y + kd));
                     let rd2 = s0 - 0.5 * (sample_sig(x - kd, y + kd) + sample_sig(x + kd, y - kd));
 
@@ -608,9 +609,7 @@ fn analyze_frame(
         let sy = oy + ((ty as u32) * ch) / (td as u32);
         for tx in 0..td {
             let sx = ox + ((tx as u32) * cw) / (td as u32);
-            let p = atlas
-                .get_pixel(sx.min(ox + cw - 1), sy.min(oy + ch - 1))
-                .0;
+            let p = atlas.get_pixel(sx.min(ox + cw - 1), sy.min(oy + ch - 1)).0;
             let a = p[3] as f32 / 255.0;
             let ti = (ty * td + tx) * 4;
             thumb[ti] = (p[0] as f32 / 255.0) * a;
@@ -899,27 +898,60 @@ fn audit_flipbook_detailed(
         }
     }
 
-    let mean_coherence = if vis_count > 0.0 { coh_acc / vis_count } else { 0.0 };
-    let thin_ridge_ratio = if vis_count > 0.0 { ridge_acc / vis_count } else { 0.0 };
+    let mean_coherence = if vis_count > 0.0 {
+        coh_acc / vis_count
+    } else {
+        0.0
+    };
+    let thin_ridge_ratio = if vis_count > 0.0 {
+        ridge_acc / vis_count
+    } else {
+        0.0
+    };
     let daylight_visibility_score = if vis_count > 0.0 {
         ((day_acc / vis_count) / 0.42 * 100.0).clamp(0.0, 100.0)
     } else {
         0.0
     };
-    let thin_fraction = if vis_count > 0.0 { thin_acc / vis_count } else { 0.0 };
-    let medium_fraction = if vis_count > 0.0 { med_acc / vis_count } else { 0.0 };
-    let thick_fraction = if vis_count > 0.0 { thick_acc / vis_count } else { 0.0 };
-    let negative_space_score = if vis_count > 0.0 { neg_acc / vis_count } else { 0.0 };
-    let mean_flat_disc = if vis_count > 0.0 { disc_acc / vis_count } else { 0.0 };
-    let mean_white_clip = if vis_count > 0.0 { white_acc / vis_count } else { 0.0 };
+    let thin_fraction = if vis_count > 0.0 {
+        thin_acc / vis_count
+    } else {
+        0.0
+    };
+    let medium_fraction = if vis_count > 0.0 {
+        med_acc / vis_count
+    } else {
+        0.0
+    };
+    let thick_fraction = if vis_count > 0.0 {
+        thick_acc / vis_count
+    } else {
+        0.0
+    };
+    let negative_space_score = if vis_count > 0.0 {
+        neg_acc / vis_count
+    } else {
+        0.0
+    };
+    let mean_flat_disc = if vis_count > 0.0 {
+        disc_acc / vis_count
+    } else {
+        0.0
+    };
+    let mean_white_clip = if vis_count > 0.0 {
+        white_acc / vis_count
+    } else {
+        0.0
+    };
 
     // Big/Medium/Small medial-axis mass hierarchy score:
     // Penalizes skinny "just lines" AND hard flat cookie-cutter discs!
     let line_penalty = ((thin_fraction - 0.50).max(0.0) / 0.45 * 72.0).clamp(0.0, 72.0);
     let disc_penalty = ((mean_flat_disc - 0.42).max(0.0) / 0.50 * 44.0).clamp(0.0, 44.0);
-    let balance_bonus = (medium_fraction.min(0.45) / 0.25 * 14.0)
-        + (thick_fraction.min(0.65) / 0.25 * 14.0);
-    let mass_hierarchy_score = (76.0 - line_penalty - disc_penalty + balance_bonus).clamp(0.0, 100.0);
+    let balance_bonus =
+        (medium_fraction.min(0.45) / 0.25 * 14.0) + (thick_fraction.min(0.65) / 0.25 * 14.0);
+    let mass_hierarchy_score =
+        (76.0 - line_penalty - disc_penalty + balance_bonus).clamp(0.0, 100.0);
 
     let thickness = ThicknessSpectrum {
         thin_fraction,
@@ -990,11 +1022,12 @@ fn audit_flipbook_detailed(
     let ridge_coh_gate = (thin_ridge_ratio / 0.12).clamp(0.0, 1.0);
     let coh_term = ((mean_coherence - 0.55).max(0.0) / 0.42 * 100.0).min(100.0) * ridge_coh_gate;
     // Extreme coherence + thin medial axis cannot hide behind a zero gate
-    let extreme_line_floor = if mean_coherence > 0.88 && thin_fraction > 0.68 && thin_ridge_ratio > 0.15 {
-        ((thin_fraction - 0.55) * 90.0).clamp(0.0, 45.0)
-    } else {
-        0.0
-    };
+    let extreme_line_floor =
+        if mean_coherence > 0.88 && thin_fraction > 0.68 && thin_ridge_ratio > 0.15 {
+            ((thin_fraction - 0.55) * 90.0).clamp(0.0, 45.0)
+        } else {
+            0.0
+        };
     let lineiness_score = (ridge_term * 0.78 + coh_term * 0.22)
         .max(extreme_line_floor)
         .clamp(0.0, 100.0);
@@ -1063,14 +1096,16 @@ fn audit_flipbook_detailed(
             || (median_delta > 0.17 && active_deltas.len() >= 4)
             || (delta_oscillations >= (frame_count / 2).max(4) && median_delta > 0.09));
 
-    let loop_seam_ratio =
-        if !is_single_frame && playback.is_looping() && frame_stats.len() >= 2 && median_delta > 1e-4
-        {
-            let seam = thumb_l2_delta(&frame_stats.last().unwrap().thumb, &frame_stats[0].thumb);
-            Some(seam / median_delta)
-        } else {
-            None
-        };
+    let loop_seam_ratio = if !is_single_frame
+        && playback.is_looping()
+        && frame_stats.len() >= 2
+        && median_delta > 1e-4
+    {
+        let seam = thumb_l2_delta(&frame_stats.last().unwrap().thumb, &frame_stats[0].thumb);
+        Some(seam / median_delta)
+    } else {
+        None
+    };
 
     // PingPong turnaround check (first/last steps shouldn't jump abruptly)
     let pingpong_bad_turnaround = !is_single_frame
@@ -1085,8 +1120,8 @@ fn audit_flipbook_detailed(
     if !is_single_frame && playback == PlaybackMode::OneShot && frame_stats.len() >= 6 {
         let lo = frame_stats.len() / 6;
         let hi = (frame_stats.len() * 2) / 3;
-        for i in lo..hi {
-            if frame_stats[i].coverage < 0.004 {
+        for (i, st) in frame_stats.iter().enumerate().take(hi).skip(lo) {
+            if st.coverage < 0.004 {
                 dead_middle_frames.push(i as u32);
             }
         }
@@ -1109,7 +1144,11 @@ fn audit_flipbook_detailed(
     let valid_dims = if output_kind.is_strip() {
         aw.is_power_of_two() && ah.is_power_of_two() && aw <= 1024 && ah <= 1024
     } else if cols != rows {
-        aw <= 1024 && ah <= 1024 && aw % cols == 0 && ah % rows == 0 && (aw / cols) == (ah / rows)
+        aw <= 1024
+            && ah <= 1024
+            && aw.is_multiple_of(cols)
+            && ah.is_multiple_of(rows)
+            && (aw / cols) == (ah / rows)
     } else {
         aw == ah && aw.is_power_of_two()
     };
@@ -1117,7 +1156,7 @@ fn audit_flipbook_detailed(
     let roblox = RobloxReadiness {
         is_power_of_two: valid_dims,
         within_1024: aw <= 1024 && ah <= 1024,
-        valid_grid: frame_count <= 64 && aw % cols == 0 && ah % rows == 0,
+        valid_grid: frame_count <= 64 && aw.is_multiple_of(cols) && ah.is_multiple_of(rows),
         atlas_size: format!("{aw}x{ah}"),
         frame_count,
     };
@@ -1145,7 +1184,9 @@ fn audit_flipbook_detailed(
             ),
             frames: vec![peak_fi as u32],
         });
-        recs.push("Enable post.auto_frame = true (target_fill ~0.78) to maximize sprite detail.".into());
+        recs.push(
+            "Enable post.auto_frame = true (target_fill ~0.78) to maximize sprite detail.".into(),
+        );
         score -= 10;
     }
 
@@ -1167,7 +1208,10 @@ fn audit_flipbook_detailed(
             message: format!("Crisp directional ridges detected (lineiness={lineiness_score:.1})."),
             frames: vec![],
         });
-        recs.push("Raise ssaa/motion_blur_samples, thickness, or erosion_softness for silkier edges.".into());
+        recs.push(
+            "Raise ssaa/motion_blur_samples, thickness, or erosion_softness for silkier edges."
+                .into(),
+        );
         score -= 14;
     }
 
@@ -1249,7 +1293,10 @@ fn audit_flipbook_detailed(
             ),
             frames: vec![],
         });
-        recs.push("Lower post.exposure, core_hotness, or emission_strength to preserve hue richness.".into());
+        recs.push(
+            "Lower post.exposure, core_hotness, or emission_strength to preserve hue richness."
+                .into(),
+        );
         score -= 8;
     }
 
@@ -1289,7 +1336,10 @@ fn audit_flipbook_detailed(
             ),
             frames: vec![0],
         });
-        recs.push("Ensure periodic horizontal noise (fbm3_tile_x) and zero L/R fade for seamless strips.".into());
+        recs.push(
+            "Ensure periodic horizontal noise (fbm3_tile_x) and zero L/R fade for seamless strips."
+                .into(),
+        );
         score -= 12;
     }
 
@@ -1364,7 +1414,8 @@ fn audit_flipbook_detailed(
             issues.push(AuditIssue {
                 severity: "warn",
                 code: "pingpong_turnaround",
-                message: "PingPong flipbook has an abrupt velocity jump at turnaround endpoints.".into(),
+                message: "PingPong flipbook has an abrupt velocity jump at turnaround endpoints."
+                    .into(),
                 frames: vec![0, frame_count - 1],
             });
             recs.push("Ease motion near t=0 and t=1 for smooth PingPong reversal.".into());
@@ -1375,10 +1426,14 @@ fn audit_flipbook_detailed(
             issues.push(AuditIssue {
                 severity: "warn",
                 code: "hard_end",
-                message: format!("Final frame has visible opacity (end_alpha_max={end_alpha_max})."),
+                message: format!(
+                    "Final frame has visible opacity (end_alpha_max={end_alpha_max})."
+                ),
                 frames: vec![frame_count - 1],
             });
-            recs.push("Lower fade_out_start or decay so OneShot finishes cleanly at alpha=0.".into());
+            recs.push(
+                "Lower fade_out_start or decay so OneShot finishes cleanly at alpha=0.".into(),
+            );
             score -= 8;
         }
 
@@ -1426,7 +1481,10 @@ fn audit_flipbook_detailed(
             ),
             frames: vec![],
         });
-        recs.push("Keep Rate=0 with Emit(1-2) bursts or increase negative space to cut mobile overdraw.".into());
+        recs.push(
+            "Keep Rate=0 with Emit(1-2) bursts or increase negative space to cut mobile overdraw."
+                .into(),
+        );
         score -= 6;
     }
 
@@ -1549,7 +1607,10 @@ mod tests {
         );
         assert!(report.issues.iter().any(|i| i.code.contains("lineiness")));
         assert!(
-            report.issues.iter().any(|i| i.code == "thin_line_silhouette"),
+            report
+                .issues
+                .iter()
+                .any(|i| i.code == "thin_line_silhouette"),
             "expected thin_line_silhouette issue on 1px radial burst, got {:?}",
             report.issues
         );
@@ -1606,7 +1667,10 @@ mod tests {
         );
         assert!(!report.passed, "thin glowing additive ring must fail audit");
         assert!(
-            report.issues.iter().any(|i| i.code == "thin_line_silhouette"),
+            report
+                .issues
+                .iter()
+                .any(|i| i.code == "thin_line_silhouette"),
             "expected thin_line_silhouette on AA thin ring, got {:?}",
             report.issues
         );
@@ -1640,11 +1704,18 @@ mod tests {
         }
         let report = audit_flipbook(&img, GridSpec::Grid4x4, PlaybackMode::OneShot);
         assert!(
-            report.issues.iter().any(|i| i.code == "flat_disc_silhouette"),
+            report
+                .issues
+                .iter()
+                .any(|i| i.code == "flat_disc_silhouette"),
             "solid circular puck must trigger flat_disc_silhouette, got {:?}",
             report.issues
         );
-        assert!(report.score < 85, "cookie-cutter disc should lose significant score, got {}", report.score);
+        assert!(
+            report.score < 85,
+            "cookie-cutter disc should lose significant score, got {}",
+            report.score
+        );
     }
 
     #[test]
@@ -1704,7 +1775,10 @@ mod tests {
             "additive bright yellow-orange washout should score < 38 on daylight, got {}",
             report.daylight_visibility_score
         );
-        assert!(report.issues.iter().any(|i| i.code == "low_daylight_contrast"));
+        assert!(report
+            .issues
+            .iter()
+            .any(|i| i.code == "low_daylight_contrast"));
     }
 
     #[test]
@@ -1717,7 +1791,11 @@ mod tests {
             let c = idx % 4;
             for y in 30..98 {
                 for x in 30..98 {
-                    img.put_pixel((c * cell + x) as u32, (r * cell + y) as u32, Rgba([220, 90, 30, 190]));
+                    img.put_pixel(
+                        (c * cell + x) as u32,
+                        (r * cell + y) as u32,
+                        Rgba([220, 90, 30, 190]),
+                    );
                 }
             }
         }
@@ -1781,7 +1859,11 @@ mod tests {
             "smooth gaussian should have strong mass hierarchy, got {}",
             report.thickness.mass_hierarchy_score
         );
-        assert!(report.passed, "smooth gaussian must pass, issues={:?}", report.issues);
+        assert!(
+            report.passed,
+            "smooth gaussian must pass, issues={:?}",
+            report.issues
+        );
     }
 
     /// 4x4 atlas where every tile holds a soft-edged shape given by `inside(dx, dy)` in -1..1.

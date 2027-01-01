@@ -1,0 +1,11 @@
+{
+  "mcpServers": {
+    "vfxengine": {
+      "command": "npx",
+      "args": ["-y", "vfxengine", "mcp"],
+      "env": {
+        "VFXENGINE_TAKES_DIR": "takes"
+      }
+    }
+  }
+}

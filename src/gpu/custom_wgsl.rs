@@ -88,7 +88,7 @@ pub fn build_full_source(user_source: &str) -> (String, usize) {
 }
 
 pub fn run_v4(gpu: &GpuContext, recipe: &Recipe, cfg: &CustomWgslConfig) -> Result<EngineOutput> {
-    const _: () = assert!(std::mem::size_of::<CustomUniform>() % 16 == 0);
+    const _: () = assert!(std::mem::size_of::<CustomUniform>().is_multiple_of(16));
 
     let user_source = if let Some(ref src) = cfg.source {
         src.clone()
@@ -114,14 +114,19 @@ pub fn run_v4(gpu: &GpuContext, recipe: &Recipe, cfg: &CustomWgslConfig) -> Resu
                 user_line_offset + 1
             )
         })?;
-    let pipeline = gpu.get_or_create_pipeline(&pipe_key, "custom_wgsl", &module, "cs_main", None)?;
+    let pipeline =
+        gpu.get_or_create_pipeline(&pipe_key, "custom_wgsl", &module, "cs_main", None)?;
 
     let (_, _, tile_w, tile_h) = recipe.atlas_dimensions();
     let frame_count = recipe.effective_frame_count();
     let out_bytes = (frame_count as u64) * (tile_w as u64) * (tile_h as u64) * 16;
     let out_frames = gpu.create_storage_buffer_zeroed("custom_out_frames", out_bytes);
 
-    let strip_bit = if recipe.output_kind.is_strip() { 1u32 } else { 0u32 };
+    let strip_bit = if recipe.output_kind.is_strip() {
+        1u32
+    } else {
+        0u32
+    };
     let ssaa_packed = cfg.ssaa.clamp(1, 3) | (strip_bit << 8);
     let mb_packed = cfg.motion_blur_samples.clamp(1, 5) | (tile_h << 8);
 
@@ -130,13 +135,22 @@ pub fn run_v4(gpu: &GpuContext, recipe: &Recipe, cfg: &CustomWgslConfig) -> Resu
         cfg: [
             recipe.seed as f32,
             cfg.border_margin.max(recipe.post.border_margin),
-            if recipe.playback.is_looping() { 1.0 } else { 0.0 },
+            if recipe.playback.is_looping() {
+                1.0
+            } else {
+                0.0
+            },
             0.0,
         ],
         p0: [cfg.params[0], cfg.params[1], cfg.params[2], cfg.params[3]],
         p1: [cfg.params[4], cfg.params[5], cfg.params[6], cfg.params[7]],
         p2: [cfg.params[8], cfg.params[9], cfg.params[10], cfg.params[11]],
-        p3: [cfg.params[12], cfg.params[13], cfg.params[14], cfg.params[15]],
+        p3: [
+            cfg.params[12],
+            cfg.params[13],
+            cfg.params[14],
+            cfg.params[15],
+        ],
     };
     let uni_buf = gpu.create_uniform_buffer("custom_uni", &uni);
 
@@ -164,7 +178,8 @@ pub fn run_v4(gpu: &GpuContext, recipe: &Recipe, cfg: &CustomWgslConfig) -> Resu
     while start < frame_count {
         let count = (frame_count - start).min(chunk_size);
         uni.cfg[3] = start as f32;
-        gpu.queue.write_buffer(&uni_buf, 0, bytemuck::bytes_of(&uni));
+        gpu.queue
+            .write_buffer(&uni_buf, 0, bytemuck::bytes_of(&uni));
 
         let mut enc = gpu
             .device

@@ -174,8 +174,10 @@ fn dilate_bfs(buf: &mut [u8], w: u32, h: u32, radius: u32, wrap_x: bool) {
                 }
             }
 
-            if sw > 0 {
-                computed.push((idx, [(sr / sw) as u8, (sg / sw) as u8, (sb / sw) as u8]));
+            if let (Some(r), Some(g), Some(b)) =
+                (sr.checked_div(sw), sg.checked_div(sw), sb.checked_div(sw))
+            {
+                computed.push((idx, [r as u8, g as u8, b as u8]));
             }
         }
 

@@ -18,7 +18,7 @@ struct VolUniform {
 }
 
 pub fn run_v4(gpu: &GpuContext, recipe: &Recipe, cfg: &Volumetric3dConfig) -> Result<EngineOutput> {
-    const _: () = assert!(std::mem::size_of::<VolUniform>() % 16 == 0);
+    const _: () = assert!(std::mem::size_of::<VolUniform>().is_multiple_of(16));
 
     let module = gpu.get_or_compile_shader(
         "volumetric3d_v4",
@@ -105,7 +105,8 @@ pub fn run_v4(gpu: &GpuContext, recipe: &Recipe, cfg: &Volumetric3dConfig) -> Re
     while start < frame_count {
         let count = (frame_count - start).min(chunk_size);
         uni.flags[3] = start as f32;
-        gpu.queue.write_buffer(&uni_buf, 0, bytemuck::bytes_of(&uni));
+        gpu.queue
+            .write_buffer(&uni_buf, 0, bytemuck::bytes_of(&uni));
 
         let mut enc = gpu
             .device

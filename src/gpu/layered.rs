@@ -33,7 +33,7 @@ pub fn run_engine_v4(
 }
 
 pub fn run_v4(gpu: &GpuContext, recipe: &Recipe, cfg: &LayeredConfig) -> Result<EngineOutput> {
-    const _: () = assert!(std::mem::size_of::<ComposeUniform>() % 16 == 0);
+    const _: () = assert!(std::mem::size_of::<ComposeUniform>().is_multiple_of(16));
 
     if cfg.layers.is_empty() {
         return Err(anyhow!("Layered engine requires at least one layer"));
@@ -72,7 +72,12 @@ pub fn run_v4(gpu: &GpuContext, recipe: &Recipe, cfg: &LayeredConfig) -> Result<
         let inv_scale = 1.0 / layer.scale.max(0.05);
         let uni = ComposeUniform {
             dims: [tile_w, frame_count, layer.blend.as_u32(), tile_h],
-            xform0: [layer.opacity, layer.time_offset, layer.time_scale, inv_scale],
+            xform0: [
+                layer.opacity,
+                layer.time_offset,
+                layer.time_scale,
+                inv_scale,
+            ],
             xform1: [rad.cos(), rad.sin(), 0.0, 0.0],
         };
         let uni_buf = gpu.create_uniform_buffer("layer_uni", &uni);

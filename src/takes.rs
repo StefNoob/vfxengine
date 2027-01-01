@@ -260,11 +260,7 @@ pub fn list_takes_with_folders(base_dir: &Path) -> Vec<(String, TakeManifest)> {
     }
     let mut out = Vec::new();
     collect_manifests_recursive(base_dir, base_dir, 0, &mut out);
-    out.sort_by(|(fa, a), (fb, b)| {
-        b.created_unix
-            .cmp(&a.created_unix)
-            .then_with(|| fb.cmp(fa))
-    });
+    out.sort_by(|(fa, a), (fb, b)| b.created_unix.cmp(&a.created_unix).then_with(|| fb.cmp(fa)));
     out
 }
 
@@ -289,7 +285,10 @@ pub fn load_take(root: &Path, take_id: &str) -> Result<TakeManifest> {
             return Ok(m);
         }
     }
-    Err(anyhow!("Take '{take_id}' not found under {}", root.display()))
+    Err(anyhow!(
+        "Take '{take_id}' not found under {}",
+        root.display()
+    ))
 }
 
 fn dir_size_bytes(path: &Path) -> u64 {
@@ -405,15 +404,27 @@ mod tests {
         }
         let mut m1 = save_metadata(&d1, "take_old", &recipe, &audit, 10.0, false).unwrap();
         m1.created_unix = 100;
-        std::fs::write(d1.join("manifest.json"), serde_json::to_string_pretty(&m1).unwrap()).unwrap();
+        std::fs::write(
+            d1.join("manifest.json"),
+            serde_json::to_string_pretty(&m1).unwrap(),
+        )
+        .unwrap();
 
         let mut m2 = save_metadata(&d2, "round_1", &recipe, &audit, 10.0, false).unwrap();
         m2.created_unix = 200;
-        std::fs::write(d2.join("manifest.json"), serde_json::to_string_pretty(&m2).unwrap()).unwrap();
+        std::fs::write(
+            d2.join("manifest.json"),
+            serde_json::to_string_pretty(&m2).unwrap(),
+        )
+        .unwrap();
 
         let mut m3 = save_metadata(&d3, "take_new", &recipe, &audit, 10.0, false).unwrap();
         m3.created_unix = 300;
-        std::fs::write(d3.join("manifest.json"), serde_json::to_string_pretty(&m3).unwrap()).unwrap();
+        std::fs::write(
+            d3.join("manifest.json"),
+            serde_json::to_string_pretty(&m3).unwrap(),
+        )
+        .unwrap();
 
         let listed = list_takes_with_folders(&root);
         assert_eq!(listed.len(), 3);

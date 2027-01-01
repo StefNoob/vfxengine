@@ -18,20 +18,15 @@ struct FieldUniform {
 }
 
 pub fn run_v4(gpu: &GpuContext, recipe: &Recipe, cfg: &FieldVfxConfig) -> Result<EngineOutput> {
-    const _: () = assert!(std::mem::size_of::<FieldUniform>() % 16 == 0);
+    const _: () = assert!(std::mem::size_of::<FieldUniform>().is_multiple_of(16));
 
     let module = gpu.get_or_compile_shader(
         "field_vfx_v4",
         "field_vfx",
         &format!("{VFX_PRELUDE_WGSL}\n{FIELD_WGSL}"),
     )?;
-    let pipeline = gpu.get_or_create_pipeline(
-        "field_vfx_v4_main",
-        "field_vfx",
-        &module,
-        "cs_main",
-        None,
-    )?;
+    let pipeline =
+        gpu.get_or_create_pipeline("field_vfx_v4_main", "field_vfx", &module, "cs_main", None)?;
 
     let (_, _, tile_w, tile_h) = recipe.atlas_dimensions();
     let frame_count = recipe.effective_frame_count();
@@ -72,12 +67,7 @@ pub fn run_v4(gpu: &GpuContext, recipe: &Recipe, cfg: &FieldVfxConfig) -> Result
             cfg.turbulence,
             cfg.erosion_softness,
         ],
-        shape1: [
-            cfg.core_hotness,
-            cfg.thickness,
-            cfg.arc_span_deg,
-            cfg.swirl,
-        ],
+        shape1: [cfg.core_hotness, cfg.thickness, cfg.arc_span_deg, cfg.swirl],
         shape2: [cfg.lobe_count, tile_w as f32, tile_h as f32, 0.0],
         palette,
     };
@@ -107,7 +97,8 @@ pub fn run_v4(gpu: &GpuContext, recipe: &Recipe, cfg: &FieldVfxConfig) -> Result
     while start < frame_count {
         let count = (frame_count - start).min(chunk_size);
         uni.shape2[3] = start as f32;
-        gpu.queue.write_buffer(&uni_buf, 0, bytemuck::bytes_of(&uni));
+        gpu.queue
+            .write_buffer(&uni_buf, 0, bytemuck::bytes_of(&uni));
 
         let mut enc = gpu
             .device

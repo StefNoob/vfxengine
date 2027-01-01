@@ -8,6 +8,7 @@ mod recipe;
 mod refine;
 mod server;
 mod takes;
+mod util;
 
 use anyhow::{Context, Result};
 use clap::{Parser, Subcommand};
@@ -157,6 +158,21 @@ enum Commands {
     },
     /// Run native stdio JSON-RPC 2.0 MCP server for AI agents
     Mcp,
+    /// Print or install the embedded AI Agent Skill (SKILL.md)
+    Skill {
+        /// Install into ~/.claude/skills/roblox-vfx-flipbook/SKILL.md (or under --dir)
+        #[arg(long)]
+        install: bool,
+        /// Custom parent skills directory (implies installation)
+        #[arg(long)]
+        dir: Option<PathBuf>,
+    },
+    /// Print ready-to-paste MCP server JSON config (Claude Code, Cursor, Antigravity)
+    McpConfig {
+        /// Use `npx -y vfxengine` instead of the current executable path
+        #[arg(long)]
+        npx: bool,
+    },
 }
 
 #[derive(Subcommand)]
@@ -222,7 +238,12 @@ fn print_render_summary(res: &pipeline::RenderResult, as_json: bool) -> Result<(
         a.passed
     );
     for issue in &a.issues {
-        println!("  [{}] {}: {}", issue.severity.to_uppercase(), issue.code, issue.message);
+        println!(
+            "  [{}] {}: {}",
+            issue.severity.to_uppercase(),
+            issue.code,
+            issue.message
+        );
     }
     println!("Take dir: {}", m.dir);
     println!("  flipbook:         {}", m.flipbook_path);
@@ -251,24 +272,71 @@ fn main() -> Result<()> {
 
     match cli.cmd {
         Commands::Doctor { json } => {
-            let gpu = gpu::GpuContext::new()?;
+            let gpu_res = gpu::GpuContext::new();
             let has_ffmpeg = pipeline::ffmpeg_available();
+            let presets_count = recipe::list_presets().len();
+            let (healthy, gpu_json, err_str) = match &gpu_res {
+                Ok(g) => (
+                    true,
+                    serde_json::to_value(&g.info)?,
+                    serde_json::Value::Null,
+                ),
+                Err(e) => (
+                    false,
+                    serde_json::Value::Null,
+                    serde_json::Value::String(format!("{e:#}")),
+                ),
+            };
             if json {
                 let out = serde_json::json!({
-                    "gpu": gpu.info,
-                    "ffmpeg_available": has_ffmpeg,
+                    "healthy": healthy,
                     "version": env!("CARGO_PKG_VERSION"),
-                    "presets_count": recipe::list_presets().len()
+                    "os": std::env::consts::OS,
+                    "arch": std::env::consts::ARCH,
+                    "gpu": gpu_json,
+                    "gpu_error": err_str,
+                    "ffmpeg_available": has_ffmpeg,
+                    "presets_count": presets_count,
+                    "takes_dir": takes::resolve_takes_root(None).to_string_lossy(),
                 });
                 println!("{}", serde_json::to_string_pretty(&out)?);
             } else {
-                println!("vfxengine V4 v{}", env!("CARGO_PKG_VERSION"));
-                println!("GPU Adapter:   {} ({})", gpu.info.name, gpu.info.device_type);
-                println!("Backend:       {} (fallback={})", gpu.info.backend, gpu.info.is_fallback);
-                println!("Driver:        {} {}", gpu.info.driver, gpu.info.driver_info);
-                println!("Max Storage:   {} MB", gpu.info.max_storage_buffer_binding_size / (1024 * 1024));
-                println!("ffmpeg:        {}", if has_ffmpeg { "available" } else { "not found (optional)" });
-                println!("Presets:       {}", recipe::list_presets().len());
+                println!(
+                    "vfxengine V4 v{} ({}-{})",
+                    env!("CARGO_PKG_VERSION"),
+                    std::env::consts::OS,
+                    std::env::consts::ARCH
+                );
+                match &gpu_res {
+                    Ok(g) => {
+                        println!("GPU Adapter:   {} ({})", g.info.name, g.info.device_type);
+                        println!(
+                            "Backend:       {} (fallback={})",
+                            g.info.backend, g.info.is_fallback
+                        );
+                        println!("Driver:        {} {}", g.info.driver, g.info.driver_info);
+                        println!(
+                            "Max Storage:   {} MB",
+                            g.info.max_storage_buffer_binding_size / (1024 * 1024)
+                        );
+                    }
+                    Err(e) => {
+                        println!("GPU Adapter:   NOT AVAILABLE ({e:#})");
+                        println!("Hints:");
+                        println!("  - Update your GPU driver or install Vulkan drivers (Linux: mesa-vulkan-drivers / vulkan-tools).");
+                        println!("  - Force a backend: set VFXENGINE_BACKEND=dx12 (Windows), vulkan, metal (macOS) or gl.");
+                        println!("  - Force software adapter: set VFXENGINE_ADAPTER=fallback.");
+                    }
+                }
+                println!(
+                    "ffmpeg:        {}",
+                    if has_ffmpeg {
+                        "available (MP4 export enabled)"
+                    } else {
+                        "not found (optional: PNG/GIF/Luau still work)"
+                    }
+                );
+                println!("Presets:       {presets_count}");
             }
         }
         Commands::Presets { json } => {
@@ -358,7 +426,12 @@ fn main() -> Result<()> {
             let gpu = gpu::GpuContext::new()?;
             let (report, winner) = refine::auto_refine(&gpu, &rec, rounds, target, out.as_deref())?;
             if json {
-                println!("{}", serde_json::to_string_pretty(&serde_json::json!({ "report": report, "winner": winner }))?);
+                println!(
+                    "{}",
+                    serde_json::to_string_pretty(
+                        &serde_json::json!({ "report": report, "winner": winner })
+                    )?
+                );
             } else {
                 println!(
                     "Auto-Refine: {} -> {} (best round {}/{}, target_met={})",
@@ -396,10 +469,14 @@ fn main() -> Result<()> {
             take_b,
             out,
         } => {
-            let rec_a: recipe::Recipe = serde_json::from_str(&std::fs::read_to_string(take_a.join("recipe.json"))?)?;
-            let rec_b: recipe::Recipe = serde_json::from_str(&std::fs::read_to_string(take_b.join("recipe.json"))?)?;
-            let man_a: takes::TakeManifest = serde_json::from_str(&std::fs::read_to_string(take_a.join("manifest.json"))?)?;
-            let man_b: takes::TakeManifest = serde_json::from_str(&std::fs::read_to_string(take_b.join("manifest.json"))?)?;
+            let rec_a: recipe::Recipe =
+                serde_json::from_str(&std::fs::read_to_string(take_a.join("recipe.json"))?)?;
+            let rec_b: recipe::Recipe =
+                serde_json::from_str(&std::fs::read_to_string(take_b.join("recipe.json"))?)?;
+            let man_a: takes::TakeManifest =
+                serde_json::from_str(&std::fs::read_to_string(take_a.join("manifest.json"))?)?;
+            let man_b: takes::TakeManifest =
+                serde_json::from_str(&std::fs::read_to_string(take_b.join("manifest.json"))?)?;
             let img_a = image::open(take_a.join("flipbook.png"))?.to_rgba8();
             let img_b = image::open(take_b.join("flipbook.png"))?.to_rgba8();
             let luau = export::roblox_luau::generate_ab_editable_preview_luau(
@@ -413,7 +490,10 @@ fn main() -> Result<()> {
                 man_b.lineiness_score,
             );
             std::fs::write(&out, luau)?;
-            println!("Wrote A/B Roblox Studio preview script to {}", out.display());
+            println!(
+                "Wrote A/B Roblox Studio preview script to {}",
+                out.display()
+            );
         }
         Commands::Shader {
             file,
@@ -517,7 +597,12 @@ fn main() -> Result<()> {
                     report.mobile_budget.cost_tier
                 );
                 for issue in &report.issues {
-                    println!("  [{}] {}: {}", issue.severity.to_uppercase(), issue.code, issue.message);
+                    println!(
+                        "  [{}] {}: {}",
+                        issue.severity.to_uppercase(),
+                        issue.code,
+                        issue.message
+                    );
                 }
             }
             if strict && !report.passed {
@@ -595,9 +680,68 @@ fn main() -> Result<()> {
         Commands::Mcp => {
             mcp::run_stdio_server()?;
         }
+        Commands::Skill { install, dir } => {
+            let install_dir = dir.or_else(|| {
+                if install {
+                    util::home_dir().map(|h| h.join(".claude").join("skills"))
+                } else {
+                    None
+                }
+            });
+            if let Some(base) = install_dir {
+                let skill_dir = base.join("roblox-vfx-flipbook");
+                std::fs::create_dir_all(&skill_dir)
+                    .with_context(|| format!("Failed to create '{}'", skill_dir.display()))?;
+                let out = skill_dir.join("SKILL.md");
+                std::fs::write(&out, mcp::SKILL_MD)
+                    .with_context(|| format!("Failed to write '{}'", out.display()))?;
+                println!("Installed AI skill to {}", out.display());
+                println!("Restart your AI coding agent so it picks up the new skill.");
+            } else {
+                print!("{}", mcp::SKILL_MD);
+            }
+        }
+        Commands::McpConfig { npx } => {
+            let server = if npx {
+                serde_json::json!({
+                    "command": "npx",
+                    "args": ["-y", "vfxengine", "mcp"]
+                })
+            } else {
+                let exe =
+                    std::env::current_exe().context("Cannot resolve current executable path")?;
+                let clean = takes::strip_unc_prefix(&exe);
+                serde_json::json!({
+                    "command": clean,
+                    "args": ["mcp"]
+                })
+            };
+            let cfg = serde_json::json!({ "mcpServers": { "vfxengine": server } });
+            println!("{}", serde_json::to_string_pretty(&cfg)?);
+        }
     }
 
     Ok(())
+}
+
+#[cfg(test)]
+mod cli_tests {
+    use super::*;
+
+    #[test]
+    fn cli_parses_new_skill_and_mcp_config_commands() {
+        let cli = Cli::try_parse_from(["vfxengine", "skill", "--install"]).unwrap();
+        assert!(matches!(
+            cli.cmd,
+            Commands::Skill {
+                install: true,
+                dir: None
+            }
+        ));
+
+        let cli = Cli::try_parse_from(["vfxengine", "mcp-config", "--npx"]).unwrap();
+        assert!(matches!(cli.cmd, Commands::McpConfig { npx: true }));
+    }
 }
 
 #[cfg(test)]
@@ -606,18 +750,59 @@ mod gpu_tests {
 
     #[test]
     fn gpu_compiles_all_v3_shaders_and_rejects_bad_wgsl_gracefully() {
+        if std::env::var_os("VFXENGINE_SKIP_GPU_TESTS").is_some() {
+            return;
+        }
         let gpu = gpu::GpuContext::new().expect("GPU or fallback adapter must initialize");
         for (name, src) in [
-            ("coupled_vfx", format!("{}\n{}", gpu::VFX_PRELUDE_WGSL, include_str!("shaders/coupled_vfx.wgsl"))),
-            ("fluid2d", format!("{}\n{}", gpu::VFX_PRELUDE_WGSL, include_str!("shaders/fluid2d.wgsl"))),
-            ("sim3d", format!("{}\n{}", gpu::VFX_PRELUDE_WGSL, include_str!("shaders/sim3d.wgsl"))),
+            (
+                "coupled_vfx",
+                format!(
+                    "{}\n{}",
+                    gpu::VFX_PRELUDE_WGSL,
+                    include_str!("shaders/coupled_vfx.wgsl")
+                ),
+            ),
+            (
+                "fluid2d",
+                format!(
+                    "{}\n{}",
+                    gpu::VFX_PRELUDE_WGSL,
+                    include_str!("shaders/fluid2d.wgsl")
+                ),
+            ),
+            (
+                "sim3d",
+                format!(
+                    "{}\n{}",
+                    gpu::VFX_PRELUDE_WGSL,
+                    include_str!("shaders/sim3d.wgsl")
+                ),
+            ),
             (
                 "volumetric3d",
-                format!("{}\n{}", gpu::VFX_PRELUDE_WGSL, include_str!("shaders/volumetric3d.wgsl")),
+                format!(
+                    "{}\n{}",
+                    gpu::VFX_PRELUDE_WGSL,
+                    include_str!("shaders/volumetric3d.wgsl")
+                ),
             ),
-            ("field_vfx", format!("{}\n{}", gpu::VFX_PRELUDE_WGSL, include_str!("shaders/field_vfx.wgsl"))),
-            ("layer_compose", include_str!("shaders/layer_compose.wgsl").to_string()),
-            ("post_bloom", include_str!("shaders/post_bloom.wgsl").to_string()),
+            (
+                "field_vfx",
+                format!(
+                    "{}\n{}",
+                    gpu::VFX_PRELUDE_WGSL,
+                    include_str!("shaders/field_vfx.wgsl")
+                ),
+            ),
+            (
+                "layer_compose",
+                include_str!("shaders/layer_compose.wgsl").to_string(),
+            ),
+            (
+                "post_bloom",
+                include_str!("shaders/post_bloom.wgsl").to_string(),
+            ),
         ] {
             let _ = gpu
                 .compile_shader_checked(name, &src)
@@ -628,6 +813,9 @@ mod gpu_tests {
             "fn vfx_sample(uv: vec2<f32>, t: f32, frame_idx: u32, p: CustomParams) -> vec4<f32> { SYNTAX ERROR !!! }",
         );
         let res = gpu.compile_shader_checked("bad_custom", &bad_src);
-        assert!(res.is_err(), "invalid custom WGSL must return Err without panicking");
+        assert!(
+            res.is_err(),
+            "invalid custom WGSL must return Err without panicking"
+        );
     }
 }

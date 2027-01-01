@@ -1,0 +1,227 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - "v*"
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Tag to publish (e.g. v0.4.0). Leave empty to only build and upload CI artifacts."
+        required: false
+        type: string
+
+permissions:
+  contents: read
+
+env:
+  CARGO_TERM_COLOR: always
+  MACOSX_DEPLOYMENT_TARGET: "11.0"
+
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: windows-latest
+            target: x86_64-pc-windows-msvc
+            archive_ext: zip
+          - os: ubuntu-22.04
+            target: x86_64-unknown-linux-gnu
+            archive_ext: tar.gz
+          - os: macos-14
+            target: aarch64-apple-darwin
+            archive_ext: tar.gz
+          - os: macos-14
+            target: x86_64-apple-darwin
+            archive_ext: tar.gz
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Resolve release tag and verify versions match
+        shell: bash
+        env:
+          INPUT_TAG: ${{ github.event.inputs.tag }}
+        run: |
+          TAG="${INPUT_TAG:-${{ github.ref_name }}}"
+          if [ -z "$TAG" ]; then TAG="dev"; fi
+          echo "RELEASE_TAG=$TAG" >> "$GITHUB_ENV"
+          node scripts/verify-version.cjs "$TAG"
+
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: ${{ matrix.target }}
+
+      - name: Install Linux Vulkan (Mesa lavapipe) for smoke render
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends mesa-vulkan-drivers libvulkan1
+
+      - name: Ensure Rosetta 2 for x86_64 smoke tests on Apple Silicon runner
+        if: matrix.target == 'x86_64-apple-darwin'
+        run: |
+          arch -x86_64 /usr/bin/true 2>/dev/null || sudo softwareupdate --install-rosetta --agree-to-license
+
+      - uses: Swatinem/rust-cache@v2
+        with:
+          key: release-${{ matrix.target }}
+
+      - name: Build release binary
+        run: cargo build --locked --release --target ${{ matrix.target }}
+
+      - name: Smoke test binary (--version, doctor, real GPU render)
+        shell: bash
+        env:
+          VFXENGINE_TAKES_DIR: ${{ runner.temp }}/vfx-smoke-takes
+        run: |
+          BIN="target/${{ matrix.target }}/release/vfxengine"
+          if [ "${{ runner.os }}" = "Windows" ]; then BIN="$BIN.exe"; fi
+          "$BIN" --version
+          "$BIN" doctor --json
+          "$BIN" quick campfire_loop --grid 2x2 --size 256 --no-mp4
+
+      - name: Run E2E installer tests against built binary
+        shell: bash
+        run: |
+          BIN="target/${{ matrix.target }}/release/vfxengine"
+          if [ "${{ runner.os }}" = "Windows" ]; then BIN="$BIN.exe"; fi
+          node scripts/test-installers.mjs "$BIN"
+
+      - name: Stage release bundle and archive
+        shell: bash
+        run: |
+          STAGE="stage-${{ matrix.target }}"
+          rm -rf "$STAGE"
+          mkdir -p "$STAGE"
+          BIN_DIR="target/${{ matrix.target }}/release"
+          if [ "${{ runner.os }}" = "Windows" ]; then
+            cp "$BIN_DIR/vfxengine.exe" "$STAGE/"
+            cp "Apri VFX Engine.bat" "$STAGE/"
+          else
+            cp "$BIN_DIR/vfxengine" "$STAGE/"
+            chmod 755 "$STAGE/vfxengine"
+          fi
+          cp README.md LICENSE "$STAGE/"
+          cp -R skills configs recipes docs "$STAGE/"
+          ARCHIVE="vfxengine-${{ matrix.target }}.${{ matrix.archive_ext }}"
+          if [ "${{ matrix.archive_ext }}" = "zip" ]; then
+            if [ "${{ runner.os }}" = "Windows" ]; then
+              "$SystemRoot/System32/tar.exe" -a -cf "$ARCHIVE" -C "$STAGE" .
+            else
+              (cd "$STAGE" && zip -qr "../$ARCHIVE" .)
+            fi
+          else
+            tar -czf "$ARCHIVE" -C "$STAGE" .
+          fi
+          ls -lh "$ARCHIVE"
+
+      - name: Upload build artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: release-${{ matrix.target }}
+          path: vfxengine-${{ matrix.target }}.${{ matrix.archive_ext }}
+          if-no-files-found: error
+          retention-days: 7
+
+  publish-release:
+    needs: build
+    if: startsWith(github.ref, 'refs/tags/v') || github.event.inputs.tag != ''
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    env:
+      TAG: ${{ github.ref_type == 'tag' && github.ref_name || github.event.inputs.tag }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: release-*
+          path: dist
+          merge-multiple: true
+
+      - name: Generate SHA256SUMS
+        working-directory: dist
+        run: |
+          ls -la
+          find . -maxdepth 1 -type f \( -name '*.zip' -o -name '*.tar.gz' \) -printf '%f\n' | sort | xargs sha256sum > SHA256SUMS
+          cat SHA256SUMS
+
+      - name: Publish GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ env.TAG }}
+          generate_release_notes: true
+          append_body: true
+          body: |
+            ## Install `vfxengine` in one command
+
+            **Windows (PowerShell):**
+            ```powershell
+            irm https://raw.githubusercontent.com/StefNoob/vfxengine/main/install.ps1 | iex
+            ```
+
+            **macOS / Linux:**
+            ```bash
+            curl -fsSL https://raw.githubusercontent.com/StefNoob/vfxengine/main/install.sh | sh
+            ```
+
+            **npm (any OS with Node.js 18+):**
+            ```bash
+            npm install -g vfxengine
+            # or run without installing:
+            npx -y vfxengine preview --open
+            ```
+
+            ### Quick start
+            ```bash
+            vfxengine doctor
+            vfxengine quick campfire_loop
+            vfxengine preview --open
+            vfxengine mcp-config        # MCP config JSON for Claude Code / Cursor / Antigravity
+            vfxengine skill --install   # install AI agent skill
+            ```
+
+            All archives are verified by `SHA256SUMS`. Linux binaries are built on Ubuntu 22.04 (glibc 2.35+). Windows binaries use static CRT (no Visual C++ Redistributable required).
+          files: |
+            dist/*.zip
+            dist/*.tar.gz
+            dist/SHA256SUMS
+
+  publish-npm:
+    needs: build
+    if: startsWith(github.ref, 'refs/tags/v') || github.event.inputs.tag != ''
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write
+    env:
+      NPM_TOKEN: ${{ secrets.NPM_TOKEN }}
+      TAG: ${{ github.ref_type == 'tag' && github.ref_name || github.event.inputs.tag }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+          registry-url: https://registry.npmjs.org
+
+      - name: Verify tag and package version match
+        run: node scripts/verify-version.cjs "$TAG"
+
+      - name: Publish to npm (token or Trusted Publishing)
+        env:
+          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
+          NPM_OIDC_ENABLED: ${{ vars.NPM_OIDC_ENABLED }}
+        run: |
+          if [ -z "$NPM_TOKEN" ] && [ "$NPM_OIDC_ENABLED" != "true" ]; then
+            echo "NPM_TOKEN secret not set and NPM_OIDC_ENABLED != true: skipping npm publish."
+            echo "GitHub Release + curl installers are published. Set NPM_TOKEN or configure npm Trusted Publishing to enable npm."
+            exit 0
+          fi
+          npm install -g npm@latest
+          npm publish --access public --provenance

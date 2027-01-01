@@ -36,10 +36,7 @@ fn is_localhost_origin(origin: &str) -> bool {
     false
 }
 
-fn attach_localhost_cors<R: std::io::Read>(
-    mut resp: Response<R>,
-    req: &Request,
-) -> Response<R> {
+fn attach_localhost_cors<R: std::io::Read>(mut resp: Response<R>, req: &Request) -> Response<R> {
     if let Some(origin_hdr) = req
         .headers()
         .iter()
@@ -47,7 +44,9 @@ fn attach_localhost_cors<R: std::io::Read>(
     {
         let origin_val = origin_hdr.value.as_str();
         if is_localhost_origin(origin_val) {
-            if let Ok(acao) = Header::from_bytes(&b"Access-Control-Allow-Origin"[..], origin_val.as_bytes()) {
+            if let Ok(acao) =
+                Header::from_bytes(&b"Access-Control-Allow-Origin"[..], origin_val.as_bytes())
+            {
                 resp = resp.with_header(acao);
             }
             if let Ok(vary) = Header::from_bytes(&b"Vary"[..], &b"Origin"[..]) {
@@ -89,7 +88,8 @@ pub fn serve_file_blocking(file: &Path, port: u16) -> Result<()> {
 
     for request in server.incoming_requests() {
         let ct = Header::from_bytes(&b"Content-Type"[..], content_type(&abs)).unwrap();
-        let resp = attach_localhost_cors(Response::from_data(bytes.clone()).with_header(ct), &request);
+        let resp =
+            attach_localhost_cors(Response::from_data(bytes.clone()).with_header(ct), &request);
         let _ = request.respond(resp);
     }
     Ok(())
@@ -152,14 +152,15 @@ impl BackgroundFileServer {
                         Ok(data) => {
                             let ct =
                                 Header::from_bytes(&b"Content-Type"[..], content_type(&p)).unwrap();
-                            let resp =
-                                attach_localhost_cors(Response::from_data(data).with_header(ct), &req);
+                            let resp = attach_localhost_cors(
+                                Response::from_data(data).with_header(ct),
+                                &req,
+                            );
                             let _ = req.respond(resp);
                         }
                         Err(_) => {
-                            let _ = req.respond(
-                                Response::from_string("read error").with_status_code(500),
-                            );
+                            let _ = req
+                                .respond(Response::from_string("read error").with_status_code(500));
                         }
                     }
                 } else {
@@ -239,7 +240,13 @@ mod tests {
         ] {
             assert!(is_allowed_extension(Path::new(ok)), "should allow {ok}");
         }
-        for bad in ["main.rs", "vfxengine.exe", ".env", "secrets.txt", "script.ps1"] {
+        for bad in [
+            "main.rs",
+            "vfxengine.exe",
+            ".env",
+            "secrets.txt",
+            "script.ps1",
+        ] {
             assert!(!is_allowed_extension(Path::new(bad)), "should reject {bad}");
         }
 
@@ -262,7 +269,10 @@ mod tests {
             reg.insert_bounded(PathBuf::from(format!("f_{i}.png")), "png");
         }
         assert_eq!(reg.map.len(), MAX_REGISTERED_FILES);
-        assert!(!reg.map.contains_key(&first_id), "oldest entry must be evicted FIFO");
+        assert!(
+            !reg.map.contains_key(&first_id),
+            "oldest entry must be evicted FIFO"
+        );
     }
 
     #[test]

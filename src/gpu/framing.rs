@@ -115,14 +115,14 @@ pub fn compute_framing_plan(
     recipe: &Recipe,
 ) -> Result<FramingPlan> {
     let frames = recipe.effective_frame_count();
-    if (!recipe.post.auto_frame && !recipe.post.trim_empty_frames)
-        || recipe.output_kind.is_strip()
+    if (!recipe.post.auto_frame && !recipe.post.trim_empty_frames) || recipe.output_kind.is_strip()
     {
         return Ok(FramingPlan::identity(frames));
     }
 
     let (_, _, tile_w, tile_h) = recipe.atlas_dimensions();
-    let module = gpu.get_or_compile_shader("framing_reduce", "framing_reduce", FRAMING_REDUCE_WGSL)?;
+    let module =
+        gpu.get_or_compile_shader("framing_reduce", "framing_reduce", FRAMING_REDUCE_WGSL)?;
     let bgl = gpu.get_or_create_bgl("framing_reduce_bgl", |dev| {
         dev.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
             label: Some("framing-reduce-bgl"),
@@ -275,4 +275,3 @@ pub fn compute_framing_plan(
 
     Ok(plan)
 }
-

@@ -37,11 +37,13 @@ struct Sim3dPipelines {
 }
 
 fn get_sim3d_pipelines(gpu: &GpuContext) -> Result<Sim3dPipelines> {
-    const _: () = assert!(std::mem::size_of::<Sim3dUniform>() % 16 == 0);
+    const _: () = assert!(std::mem::size_of::<Sim3dUniform>().is_multiple_of(16));
 
-    let module = gpu.get_or_compile_shader("sim3d_v4", "sim3d", &format!(
-        "{VFX_PRELUDE_WGSL}\n{SIM3D_WGSL}"
-    ))?;
+    let module = gpu.get_or_compile_shader(
+        "sim3d_v4",
+        "sim3d",
+        &format!("{VFX_PRELUDE_WGSL}\n{SIM3D_WGSL}"),
+    )?;
 
     let bgl = gpu.get_or_create_bgl("sim3d_v4_bgl", |dev| {
         dev.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
@@ -113,16 +115,76 @@ fn get_sim3d_pipelines(gpu: &GpuContext) -> Result<Sim3dPipelines> {
 
     Ok(Sim3dPipelines {
         bgl,
-        p_splat: gpu.get_or_create_pipeline("sim3d_v4_splat", "sim3d", &module, "cs_splat3d", Some(&pl))?,
-        p_forces: gpu.get_or_create_pipeline("sim3d_v4_forces", "sim3d", &module, "cs_forces3d", Some(&pl))?,
-        p_curl: gpu.get_or_create_pipeline("sim3d_v4_curl", "sim3d", &module, "cs_curl3d", Some(&pl))?,
-        p_vort: gpu.get_or_create_pipeline("sim3d_v4_vort", "sim3d", &module, "cs_vorticity3d", Some(&pl))?,
-        p_div: gpu.get_or_create_pipeline("sim3d_v4_div", "sim3d", &module, "cs_divergence3d", Some(&pl))?,
-        p_jacobi: gpu.get_or_create_pipeline("sim3d_v4_jacobi", "sim3d", &module, "cs_jacobi3d", Some(&pl))?,
-        p_proj: gpu.get_or_create_pipeline("sim3d_v4_proj", "sim3d", &module, "cs_project3d", Some(&pl))?,
-        p_advect: gpu.get_or_create_pipeline("sim3d_v4_advect", "sim3d", &module, "cs_advect3d", Some(&pl))?,
-        p_light: gpu.get_or_create_pipeline("sim3d_v4_light", "sim3d", &module, "cs_light_grid3d", Some(&pl))?,
-        p_march: gpu.get_or_create_pipeline("sim3d_v4_march", "sim3d", &module, "cs_raymarch3d", Some(&pl))?,
+        p_splat: gpu.get_or_create_pipeline(
+            "sim3d_v4_splat",
+            "sim3d",
+            &module,
+            "cs_splat3d",
+            Some(&pl),
+        )?,
+        p_forces: gpu.get_or_create_pipeline(
+            "sim3d_v4_forces",
+            "sim3d",
+            &module,
+            "cs_forces3d",
+            Some(&pl),
+        )?,
+        p_curl: gpu.get_or_create_pipeline(
+            "sim3d_v4_curl",
+            "sim3d",
+            &module,
+            "cs_curl3d",
+            Some(&pl),
+        )?,
+        p_vort: gpu.get_or_create_pipeline(
+            "sim3d_v4_vort",
+            "sim3d",
+            &module,
+            "cs_vorticity3d",
+            Some(&pl),
+        )?,
+        p_div: gpu.get_or_create_pipeline(
+            "sim3d_v4_div",
+            "sim3d",
+            &module,
+            "cs_divergence3d",
+            Some(&pl),
+        )?,
+        p_jacobi: gpu.get_or_create_pipeline(
+            "sim3d_v4_jacobi",
+            "sim3d",
+            &module,
+            "cs_jacobi3d",
+            Some(&pl),
+        )?,
+        p_proj: gpu.get_or_create_pipeline(
+            "sim3d_v4_proj",
+            "sim3d",
+            &module,
+            "cs_project3d",
+            Some(&pl),
+        )?,
+        p_advect: gpu.get_or_create_pipeline(
+            "sim3d_v4_advect",
+            "sim3d",
+            &module,
+            "cs_advect3d",
+            Some(&pl),
+        )?,
+        p_light: gpu.get_or_create_pipeline(
+            "sim3d_v4_light",
+            "sim3d",
+            &module,
+            "cs_light_grid3d",
+            Some(&pl),
+        )?,
+        p_march: gpu.get_or_create_pipeline(
+            "sim3d_v4_march",
+            "sim3d",
+            &module,
+            "cs_raymarch3d",
+            Some(&pl),
+        )?,
     })
 }
 
@@ -159,11 +221,7 @@ pub fn run_v4(gpu: &GpuContext, recipe: &Recipe, cfg: &Sim3dConfig) -> Result<En
     let is_loop = recipe.playback.is_looping() && frame_count > 1;
     let is_strip = recipe.output_kind.is_strip();
 
-    let mut ring = DynamicUniformRing::new::<Sim3dUniform>(
-        gpu,
-        "sim3d_uni_ring",
-        substeps * 2 + 4,
-    );
+    let mut ring = DynamicUniformRing::new::<Sim3dUniform>(gpu, "sim3d_uni_ring", substeps * 2 + 4);
 
     let make_bg = |src: &wgpu::Buffer, dst: &wgpu::Buffer, aux: &wgpu::Buffer| {
         gpu.device.create_bind_group(&wgpu::BindGroupDescriptor {
@@ -327,7 +385,11 @@ pub fn run_v4(gpu: &GpuContext, recipe: &Recipe, cfg: &Sim3dConfig) -> Result<En
     } else {
         cfg.warmup_steps.max(1)
     };
-    let capture_iters = if is_loop { frame_count * 2 } else { frame_count };
+    let capture_iters = if is_loop {
+        frame_count * 2
+    } else {
+        frame_count
+    };
     let total_iters = warmup + capture_iters;
     let prog_denom = if is_loop {
         frame_count as f32
@@ -344,7 +406,11 @@ pub fn run_v4(gpu: &GpuContext, recipe: &Recipe, cfg: &Sim3dConfig) -> Result<En
     for step_idx in 0..total_iters {
         let is_capture = step_idx >= warmup;
         let cap_idx = step_idx.saturating_sub(warmup);
-        let out_slot = if is_loop { cap_idx % frame_count } else { cap_idx };
+        let out_slot = if is_loop {
+            cap_idx % frame_count
+        } else {
+            cap_idx
+        };
         let loop_blend_w = if is_loop && cap_idx >= frame_count {
             (out_slot as f32) / (frame_count as f32)
         } else {
@@ -416,39 +482,135 @@ pub fn run_v4(gpu: &GpuContext, recipe: &Recipe, cfg: &Sim3dConfig) -> Result<En
         };
 
         for (off_v, off_f) in sub_offs {
-            dispatch_bg(&mut enc, &pipes.p_splat, &bg_vel_splat[vi], off_v, wg_sim, wg_sim, wg_sim);
+            dispatch_bg(
+                &mut enc,
+                &pipes.p_splat,
+                &bg_vel_splat[vi],
+                off_v,
+                wg_sim,
+                wg_sim,
+                wg_sim,
+            );
             vi = 1 - vi;
-            dispatch_bg(&mut enc, &pipes.p_splat, &bg_fld_splat[fi], off_f, wg_sim, wg_sim, wg_sim);
+            dispatch_bg(
+                &mut enc,
+                &pipes.p_splat,
+                &bg_fld_splat[fi],
+                off_f,
+                wg_sim,
+                wg_sim,
+                wg_sim,
+            );
             fi = 1 - fi;
 
-            dispatch_bg(&mut enc, &pipes.p_forces, &bg_vel_fld[vi][fi], off_v, wg_sim, wg_sim, wg_sim);
+            dispatch_bg(
+                &mut enc,
+                &pipes.p_forces,
+                &bg_vel_fld[vi][fi],
+                off_v,
+                wg_sim,
+                wg_sim,
+                wg_sim,
+            );
             vi = 1 - vi;
 
-            dispatch_bg(&mut enc, &pipes.p_curl, &bg_curl[vi], off_v, wg_sim, wg_sim, wg_sim);
-            dispatch_bg(&mut enc, &pipes.p_vort, &bg_vort[vi], off_v, wg_sim, wg_sim, wg_sim);
+            dispatch_bg(
+                &mut enc,
+                &pipes.p_curl,
+                &bg_curl[vi],
+                off_v,
+                wg_sim,
+                wg_sim,
+                wg_sim,
+            );
+            dispatch_bg(
+                &mut enc,
+                &pipes.p_vort,
+                &bg_vort[vi],
+                off_v,
+                wg_sim,
+                wg_sim,
+                wg_sim,
+            );
             vi = 1 - vi;
 
-            dispatch_bg(&mut enc, &pipes.p_div, &bg_vel_fld[vi][fi], off_v, wg_sim, wg_sim, wg_sim);
+            dispatch_bg(
+                &mut enc,
+                &pipes.p_div,
+                &bg_vel_fld[vi][fi],
+                off_v,
+                wg_sim,
+                wg_sim,
+                wg_sim,
+            );
             vi = 1 - vi;
 
             for _ in 0..pressure_iters {
-                dispatch_bg(&mut enc, &pipes.p_jacobi, &bg_jacobi[pi][vi], off_v, wg_sim, wg_sim, wg_sim);
+                dispatch_bg(
+                    &mut enc,
+                    &pipes.p_jacobi,
+                    &bg_jacobi[pi][vi],
+                    off_v,
+                    wg_sim,
+                    wg_sim,
+                    wg_sim,
+                );
                 pi = 1 - pi;
             }
 
-            dispatch_bg(&mut enc, &pipes.p_proj, &bg_proj[vi][pi], off_v, wg_sim, wg_sim, wg_sim);
+            dispatch_bg(
+                &mut enc,
+                &pipes.p_proj,
+                &bg_proj[vi][pi],
+                off_v,
+                wg_sim,
+                wg_sim,
+                wg_sim,
+            );
             vi = 1 - vi;
 
-            dispatch_bg(&mut enc, &pipes.p_advect, &bg_vel_advect[vi], off_v, wg_sim, wg_sim, wg_sim);
+            dispatch_bg(
+                &mut enc,
+                &pipes.p_advect,
+                &bg_vel_advect[vi],
+                off_v,
+                wg_sim,
+                wg_sim,
+                wg_sim,
+            );
             vi = 1 - vi;
-            dispatch_bg(&mut enc, &pipes.p_advect, &bg_fld_advect[fi][vi], off_f, wg_sim, wg_sim, wg_sim);
+            dispatch_bg(
+                &mut enc,
+                &pipes.p_advect,
+                &bg_fld_advect[fi][vi],
+                off_f,
+                wg_sim,
+                wg_sim,
+                wg_sim,
+            );
             fi = 1 - fi;
         }
 
         if let Some(s_off) = shade_off {
             // Pre-integrate 3D self-shadow & fire-scatter voxel grid once before raymarching!
-            dispatch_bg(&mut enc, &pipes.p_light, &bg_light[fi], s_off, wg_sim, wg_sim, wg_sim);
-            dispatch_bg(&mut enc, &pipes.p_march, &bg_march[fi], s_off, wg_w, wg_h, 1);
+            dispatch_bg(
+                &mut enc,
+                &pipes.p_light,
+                &bg_light[fi],
+                s_off,
+                wg_sim,
+                wg_sim,
+                wg_sim,
+            );
+            dispatch_bg(
+                &mut enc,
+                &pipes.p_march,
+                &bg_march[fi],
+                s_off,
+                wg_w,
+                wg_h,
+                1,
+            );
         }
 
         gpu.queue.submit(std::iter::once(enc.finish()));

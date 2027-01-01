@@ -5,6 +5,13 @@ description: Generate physically interwoven, sculptural, daylight-readable Roblo
 
 # Roblox VFX Flipbook & Strip Skill (`vfxengine` V4 — v0.4.0)
 
+## Getting `vfxengine` on Any Machine
+If `vfxengine` is not on `PATH` yet (or the MCP server is not configured), bootstrap it in one step:
+- **Windows (PowerShell):** `irm https://raw.githubusercontent.com/StefNoob/vfxengine/main/install.ps1 | iex`
+- **macOS / Linux:** `curl -fsSL https://raw.githubusercontent.com/StefNoob/vfxengine/main/install.sh | sh`
+- **Via npm (zero global install):** `npx -y vfxengine <args>` (e.g. `npx -y vfxengine quick campfire_loop`), and for MCP config use `{"command":"npx","args":["-y","vfxengine","mcp"]}` (or run `vfxengine mcp-config` / `vfxengine mcp-config --npx` to print it).
+- Verify with `vfxengine doctor` and get the embedded skill anytime via `vfxengine skill` (or `vfxengine skill --install`).
+
 ## Golden Rule
 **NEVER** draw flipbooks as disconnected discrete lines or PIL/Canvas loops. Always use **`vfxengine` V4** — prefer **`coupled_vfx`** when you want lush, interwoven sakuga/anime VFX where pigment mass, glowing plasma, negative-space cavities, and flying droplets all ride the **same** Navier-Stokes velocity field.
 

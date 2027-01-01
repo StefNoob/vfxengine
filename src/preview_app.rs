@@ -2,7 +2,7 @@ use crate::gpu::GpuContext;
 use crate::pipeline::render_recipe;
 use crate::recipe::Recipe;
 use crate::refine::auto_refine;
-use anyhow::{anyhow, Result};
+use anyhow::{anyhow, Context, Result};
 use serde::Deserialize;
 use serde_json::json;
 use std::path::{Component, Path, PathBuf};
@@ -20,7 +20,10 @@ fn safe_rel_segment(s: &str) -> bool {
     }
     let p = Path::new(s);
     let mut comps = p.components();
-    matches!((comps.next(), comps.next()), (Some(Component::Normal(_)), None))
+    matches!(
+        (comps.next(), comps.next()),
+        (Some(Component::Normal(_)), None)
+    )
 }
 
 /// Strict RFC 3986 percent-decoder rejecting malformed hex escapes and NUL bytes.
@@ -134,12 +137,7 @@ fn relative_folder_under(root: &Path, take_dir: &Path) -> Option<String> {
     }
 }
 
-fn scan_takes_recursive(
-    root: &Path,
-    dir: &Path,
-    depth: usize,
-    out: &mut Vec<serde_json::Value>,
-) {
+fn scan_takes_recursive(root: &Path, dir: &Path, depth: usize, out: &mut Vec<serde_json::Value>) {
     if depth > MAX_SCAN_DEPTH {
         return;
     }
@@ -287,7 +285,8 @@ fn handle_request(mut req: tiny_http::Request, shared: Arc<ServerShared>) {
             let _ = req.respond(Response::from_string("method not allowed").with_status_code(405));
             return;
         }
-        let ct = Header::from_bytes(&b"Content-Type"[..], &b"text/html; charset=utf-8"[..]).unwrap();
+        let ct =
+            Header::from_bytes(&b"Content-Type"[..], &b"text/html; charset=utf-8"[..]).unwrap();
         let _ = req.respond(Response::from_string(PREVIEW_HTML).with_header(ct));
         return;
     }
@@ -372,7 +371,8 @@ fn handle_request(mut req: tiny_http::Request, shared: Arc<ServerShared>) {
             Err(e) => {
                 let _ = req.respond(json_response(
                     400,
-                    json!({ "ok": false, "error": format!("Invalid render JSON: {e}") }).to_string(),
+                    json!({ "ok": false, "error": format!("Invalid render JSON: {e}") })
+                        .to_string(),
                     true,
                 ));
                 return;
@@ -454,7 +454,8 @@ fn handle_request(mut req: tiny_http::Request, shared: Arc<ServerShared>) {
             Err(e) => {
                 let _ = req.respond(json_response(
                     400,
-                    json!({ "ok": false, "error": format!("Invalid refine JSON: {e}") }).to_string(),
+                    json!({ "ok": false, "error": format!("Invalid refine JSON: {e}") })
+                        .to_string(),
                     true,
                 ));
                 return;
@@ -484,8 +485,8 @@ fn handle_request(mut req: tiny_http::Request, shared: Arc<ServerShared>) {
             let gpu = guard.as_ref().unwrap();
             let (report, winner) =
                 auto_refine(gpu, &parsed.recipe, rounds, target, Some(&refine_root))?;
-            let folder = relative_folder_under(&root, Path::new(&winner.manifest.dir))
-                .unwrap_or_default();
+            let folder =
+                relative_folder_under(&root, Path::new(&winner.manifest.dir)).unwrap_or_default();
             let mut man_val = serde_json::to_value(&winner.manifest)?;
             if let Some(obj) = man_val.as_object_mut() {
                 obj.insert("_folder".to_string(), json!(folder));
@@ -518,8 +519,20 @@ fn handle_request(mut req: tiny_http::Request, shared: Arc<ServerShared>) {
 }
 
 pub fn serve_preview_blocking(dir: &Path, port: u16, open_browser: bool) -> Result<()> {
+    let root_dir = crate::util::ensure_abs_dir(dir)
+        .with_context(|| format!("Cannot create takes directory '{}'", dir.display()))?;
     let addr = format!("127.0.0.1:{port}");
-    let server = Server::http(&addr).map_err(|e| anyhow!("Failed to bind {addr}: {e}"))?;
+    let server = match Server::http(&addr) {
+        Ok(s) => s,
+        Err(e) if port != 0 => {
+            eprintln!(
+                "[vfxengine] Port {port} busy or unavailable ({e}); switching to a free port."
+            );
+            Server::http("127.0.0.1:0")
+                .map_err(|e2| anyhow!("Failed to bind 127.0.0.1 on a free port: {e2}"))?
+        }
+        Err(e) => return Err(anyhow!("Failed to bind {addr}: {e}")),
+    };
     let actual_port = server
         .server_addr()
         .to_ip()
@@ -527,20 +540,14 @@ pub fn serve_preview_blocking(dir: &Path, port: u16, open_browser: bool) -> Resu
         .unwrap_or(port);
     let url = format!("http://127.0.0.1:{actual_port}/");
     println!("vfxengine V4 Live Roblox Sandbox: {url}");
-    println!("Serving takes from: {}", dir.display());
+    println!("Serving takes from: {}", root_dir.display());
+    println!("Press Ctrl+C to stop.");
 
     if open_browser {
-        #[cfg(target_os = "windows")]
-        let _ = std::process::Command::new("cmd")
-            .args(["/C", "start", "", &url])
-            .spawn();
-        #[cfg(target_os = "macos")]
-        let _ = std::process::Command::new("open").arg(&url).spawn();
-        #[cfg(target_os = "linux")]
-        let _ = std::process::Command::new("xdg-open").arg(&url).spawn();
+        crate::util::open_in_browser(&url);
     }
 
-    let shared = ServerShared::new(dir.to_path_buf());
+    let shared = ServerShared::new(root_dir);
     for req in server.incoming_requests() {
         let s = Arc::clone(&shared);
         thread::spawn(move || handle_request(req, s));
@@ -563,6 +570,7 @@ impl BackgroundPreviewServer {
             .map(|a| a.port())
             .ok_or_else(|| anyhow!("Failed to read preview server port"))?;
         let url = format!("http://127.0.0.1:{port}/");
+        let dir = crate::util::ensure_abs_dir(&dir).unwrap_or(dir);
         let shared = ServerShared::new(dir);
         let shared_bg = Arc::clone(&shared);
 
@@ -594,7 +602,10 @@ mod tests {
 
     #[test]
     fn percent_decode_handles_nested_and_rejects_malformed_and_nul() {
-        assert_eq!(percent_decode("foo_refine%2Fround_1").unwrap(), "foo_refine/round_1");
+        assert_eq!(
+            percent_decode("foo_refine%2Fround_1").unwrap(),
+            "foo_refine/round_1"
+        );
         assert_eq!(percent_decode("my%20take").unwrap(), "my take");
         assert!(percent_decode("bad%2").is_err());
         assert!(percent_decode("bad%ZZ").is_err());
@@ -647,17 +658,12 @@ mod tests {
 
         // Symlink escape check (if OS privileges allow creating symlink, ensure it is rejected)
         #[cfg(windows)]
-        let sym_ok = std::os::windows::fs::symlink_file(
-            base.join("outside.png"),
-            nested.join("escape.png"),
-        )
-        .is_ok();
+        let sym_ok =
+            std::os::windows::fs::symlink_file(base.join("outside.png"), nested.join("escape.png"))
+                .is_ok();
         #[cfg(unix)]
-        let sym_ok = std::os::unix::fs::symlink(
-            base.join("outside.png"),
-            nested.join("escape.png"),
-        )
-        .is_ok();
+        let sym_ok =
+            std::os::unix::fs::symlink(base.join("outside.png"), nested.join("escape.png")).is_ok();
         if sym_ok {
             assert!(
                 resolve_safe_take_file(&root, "fx_refine%2Fround_1", "escape.png").is_none(),

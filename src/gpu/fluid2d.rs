@@ -44,12 +44,14 @@ struct FluidPipelines {
 }
 
 fn get_fluid_pipelines(gpu: &GpuContext) -> Result<FluidPipelines> {
-    const _: () = assert!(std::mem::size_of::<FluidUniform>() % 16 == 0);
-    const _: () = assert!(std::mem::size_of::<GpuSplat>() % 16 == 0);
+    const _: () = assert!(std::mem::size_of::<FluidUniform>().is_multiple_of(16));
+    const _: () = assert!(std::mem::size_of::<GpuSplat>().is_multiple_of(16));
 
-    let module = gpu.get_or_compile_shader("fluid2d_v4", "fluid2d", &format!(
-        "{VFX_PRELUDE_WGSL}\n{FLUID2D_WGSL}"
-    ))?;
+    let module = gpu.get_or_compile_shader(
+        "fluid2d_v4",
+        "fluid2d",
+        &format!("{VFX_PRELUDE_WGSL}\n{FLUID2D_WGSL}"),
+    )?;
 
     let bgl = gpu.get_or_create_bgl("fluid2d_v4_bgl", |dev| {
         dev.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
@@ -131,16 +133,76 @@ fn get_fluid_pipelines(gpu: &GpuContext) -> Result<FluidPipelines> {
 
     Ok(FluidPipelines {
         bgl,
-        p_splat: gpu.get_or_create_pipeline("fluid2d_v4_splat", "fluid2d", &module, "cs_splat", Some(&pl))?,
-        p_forces: gpu.get_or_create_pipeline("fluid2d_v4_forces", "fluid2d", &module, "cs_forces", Some(&pl))?,
-        p_curl: gpu.get_or_create_pipeline("fluid2d_v4_curl", "fluid2d", &module, "cs_curl", Some(&pl))?,
-        p_vort: gpu.get_or_create_pipeline("fluid2d_v4_vort", "fluid2d", &module, "cs_vorticity", Some(&pl))?,
-        p_div: gpu.get_or_create_pipeline("fluid2d_v4_div", "fluid2d", &module, "cs_divergence", Some(&pl))?,
-        p_jacobi: gpu.get_or_create_pipeline("fluid2d_v4_jacobi", "fluid2d", &module, "cs_jacobi", Some(&pl))?,
-        p_proj: gpu.get_or_create_pipeline("fluid2d_v4_proj", "fluid2d", &module, "cs_project", Some(&pl))?,
-        p_advect: gpu.get_or_create_pipeline("fluid2d_v4_advect", "fluid2d", &module, "cs_advect", Some(&pl))?,
-        p_shade: gpu.get_or_create_pipeline("fluid2d_v4_shade", "fluid2d", &module, "cs_shade_frame", Some(&pl))?,
-        p_flow_out: gpu.get_or_create_pipeline("fluid2d_v4_flowout", "fluid2d", &module, "cs_export_flow", Some(&pl))?,
+        p_splat: gpu.get_or_create_pipeline(
+            "fluid2d_v4_splat",
+            "fluid2d",
+            &module,
+            "cs_splat",
+            Some(&pl),
+        )?,
+        p_forces: gpu.get_or_create_pipeline(
+            "fluid2d_v4_forces",
+            "fluid2d",
+            &module,
+            "cs_forces",
+            Some(&pl),
+        )?,
+        p_curl: gpu.get_or_create_pipeline(
+            "fluid2d_v4_curl",
+            "fluid2d",
+            &module,
+            "cs_curl",
+            Some(&pl),
+        )?,
+        p_vort: gpu.get_or_create_pipeline(
+            "fluid2d_v4_vort",
+            "fluid2d",
+            &module,
+            "cs_vorticity",
+            Some(&pl),
+        )?,
+        p_div: gpu.get_or_create_pipeline(
+            "fluid2d_v4_div",
+            "fluid2d",
+            &module,
+            "cs_divergence",
+            Some(&pl),
+        )?,
+        p_jacobi: gpu.get_or_create_pipeline(
+            "fluid2d_v4_jacobi",
+            "fluid2d",
+            &module,
+            "cs_jacobi",
+            Some(&pl),
+        )?,
+        p_proj: gpu.get_or_create_pipeline(
+            "fluid2d_v4_proj",
+            "fluid2d",
+            &module,
+            "cs_project",
+            Some(&pl),
+        )?,
+        p_advect: gpu.get_or_create_pipeline(
+            "fluid2d_v4_advect",
+            "fluid2d",
+            &module,
+            "cs_advect",
+            Some(&pl),
+        )?,
+        p_shade: gpu.get_or_create_pipeline(
+            "fluid2d_v4_shade",
+            "fluid2d",
+            &module,
+            "cs_shade_frame",
+            Some(&pl),
+        )?,
+        p_flow_out: gpu.get_or_create_pipeline(
+            "fluid2d_v4_flowout",
+            "fluid2d",
+            &module,
+            "cs_export_flow",
+            Some(&pl),
+        )?,
     })
 }
 
@@ -200,47 +262,42 @@ pub fn run_v4(gpu: &GpuContext, recipe: &Recipe, cfg: &Fluid2dConfig) -> Result<
     let is_loop = recipe.playback.is_looping() && frame_count > 1;
     let is_strip = recipe.output_kind.is_strip();
 
-    let mut ring = DynamicUniformRing::new::<FluidUniform>(
-        gpu,
-        "fluid2d_uni_ring",
-        substeps * 2 + 4,
-    );
+    let mut ring =
+        DynamicUniformRing::new::<FluidUniform>(gpu, "fluid2d_uni_ring", substeps * 2 + 4);
 
-    let make_bg = |src: &wgpu::Buffer,
-                   dst: &wgpu::Buffer,
-                   aux: &wgpu::Buffer,
-                   out_b: &wgpu::Buffer| {
-        gpu.device.create_bind_group(&wgpu::BindGroupDescriptor {
-            label: Some("fluid2d-v4-bg"),
-            layout: &pipes.bgl,
-            entries: &[
-                wgpu::BindGroupEntry {
-                    binding: 0,
-                    resource: ring.binding_resource(),
-                },
-                wgpu::BindGroupEntry {
-                    binding: 1,
-                    resource: src.as_entire_binding(),
-                },
-                wgpu::BindGroupEntry {
-                    binding: 2,
-                    resource: dst.as_entire_binding(),
-                },
-                wgpu::BindGroupEntry {
-                    binding: 3,
-                    resource: aux.as_entire_binding(),
-                },
-                wgpu::BindGroupEntry {
-                    binding: 4,
-                    resource: splat_buf.as_entire_binding(),
-                },
-                wgpu::BindGroupEntry {
-                    binding: 5,
-                    resource: out_b.as_entire_binding(),
-                },
-            ],
-        })
-    };
+    let make_bg =
+        |src: &wgpu::Buffer, dst: &wgpu::Buffer, aux: &wgpu::Buffer, out_b: &wgpu::Buffer| {
+            gpu.device.create_bind_group(&wgpu::BindGroupDescriptor {
+                label: Some("fluid2d-v4-bg"),
+                layout: &pipes.bgl,
+                entries: &[
+                    wgpu::BindGroupEntry {
+                        binding: 0,
+                        resource: ring.binding_resource(),
+                    },
+                    wgpu::BindGroupEntry {
+                        binding: 1,
+                        resource: src.as_entire_binding(),
+                    },
+                    wgpu::BindGroupEntry {
+                        binding: 2,
+                        resource: dst.as_entire_binding(),
+                    },
+                    wgpu::BindGroupEntry {
+                        binding: 3,
+                        resource: aux.as_entire_binding(),
+                    },
+                    wgpu::BindGroupEntry {
+                        binding: 4,
+                        resource: splat_buf.as_entire_binding(),
+                    },
+                    wgpu::BindGroupEntry {
+                        binding: 5,
+                        resource: out_b.as_entire_binding(),
+                    },
+                ],
+            })
+        };
 
     // Pre-build all ping-pong BindGroups ONCE
     let bg_vel_only = [
@@ -336,7 +393,12 @@ pub fn run_v4(gpu: &GpuContext, recipe: &Recipe, cfg: &Fluid2dConfig) -> Result<
             cfg.dissipation_temp,
             cfg.vorticity,
         ],
-        phys1: [cfg.buoyancy, cfg.curl_strength, cfg.curl_scale, cfg.viscosity],
+        phys1: [
+            cfg.buoyancy,
+            cfg.curl_strength,
+            cfg.curl_scale,
+            cfg.viscosity,
+        ],
         shade0: [
             cfg.optical_density,
             cfg.emission_strength,
@@ -364,7 +426,11 @@ pub fn run_v4(gpu: &GpuContext, recipe: &Recipe, cfg: &Fluid2dConfig) -> Result<
     } else {
         cfg.warmup_steps.max(1)
     };
-    let capture_iters = if is_loop { frame_count * 2 } else { frame_count };
+    let capture_iters = if is_loop {
+        frame_count * 2
+    } else {
+        frame_count
+    };
     let total_iters = warmup + capture_iters;
     let prog_denom = if is_loop {
         frame_count as f32
@@ -381,7 +447,11 @@ pub fn run_v4(gpu: &GpuContext, recipe: &Recipe, cfg: &Fluid2dConfig) -> Result<
     for step_idx in 0..total_iters {
         let is_capture = step_idx >= warmup;
         let cap_idx = step_idx.saturating_sub(warmup);
-        let out_slot = if is_loop { cap_idx % frame_count } else { cap_idx };
+        let out_slot = if is_loop {
+            cap_idx % frame_count
+        } else {
+            cap_idx
+        };
         let loop_blend_w = if is_loop && cap_idx >= frame_count {
             (out_slot as f32) / (frame_count as f32)
         } else {
@@ -453,46 +523,130 @@ pub fn run_v4(gpu: &GpuContext, recipe: &Recipe, cfg: &Fluid2dConfig) -> Result<
 
         for (off_vel, off_fld) in sub_offs {
             // Splat vel + fields
-            dispatch_bg(&mut enc, &pipes.p_splat, &bg_vel_only[vi], off_vel, wg_sim, wg_sim);
+            dispatch_bg(
+                &mut enc,
+                &pipes.p_splat,
+                &bg_vel_only[vi],
+                off_vel,
+                wg_sim,
+                wg_sim,
+            );
             vi = 1 - vi;
-            dispatch_bg(&mut enc, &pipes.p_splat, &bg_fld_splat[fi], off_fld, wg_sim, wg_sim);
+            dispatch_bg(
+                &mut enc,
+                &pipes.p_splat,
+                &bg_fld_splat[fi],
+                off_fld,
+                wg_sim,
+                wg_sim,
+            );
             fi = 1 - fi;
 
             // Forces
-            dispatch_bg(&mut enc, &pipes.p_forces, &bg_vel_forces[vi][fi], off_vel, wg_sim, wg_sim);
+            dispatch_bg(
+                &mut enc,
+                &pipes.p_forces,
+                &bg_vel_forces[vi][fi],
+                off_vel,
+                wg_sim,
+                wg_sim,
+            );
             vi = 1 - vi;
 
             // Curl & vorticity
-            dispatch_bg(&mut enc, &pipes.p_curl, &bg_vel_only[vi], off_vel, wg_sim, wg_sim);
+            dispatch_bg(
+                &mut enc,
+                &pipes.p_curl,
+                &bg_vel_only[vi],
+                off_vel,
+                wg_sim,
+                wg_sim,
+            );
             vi = 1 - vi;
-            dispatch_bg(&mut enc, &pipes.p_vort, &bg_vel_only[vi], off_vel, wg_sim, wg_sim);
+            dispatch_bg(
+                &mut enc,
+                &pipes.p_vort,
+                &bg_vel_only[vi],
+                off_vel,
+                wg_sim,
+                wg_sim,
+            );
             vi = 1 - vi;
 
             // Divergence
-            dispatch_bg(&mut enc, &pipes.p_div, &bg_vel_only[vi], off_vel, wg_sim, wg_sim);
+            dispatch_bg(
+                &mut enc,
+                &pipes.p_div,
+                &bg_vel_only[vi],
+                off_vel,
+                wg_sim,
+                wg_sim,
+            );
             vi = 1 - vi;
 
             // Jacobi pressure solve
             for _ in 0..pressure_iters {
-                dispatch_bg(&mut enc, &pipes.p_jacobi, &bg_jacobi[pi][vi], off_vel, wg_sim, wg_sim);
+                dispatch_bg(
+                    &mut enc,
+                    &pipes.p_jacobi,
+                    &bg_jacobi[pi][vi],
+                    off_vel,
+                    wg_sim,
+                    wg_sim,
+                );
                 pi = 1 - pi;
             }
 
             // Projection
-            dispatch_bg(&mut enc, &pipes.p_proj, &bg_vel_proj[vi][pi], off_vel, wg_sim, wg_sim);
+            dispatch_bg(
+                &mut enc,
+                &pipes.p_proj,
+                &bg_vel_proj[vi][pi],
+                off_vel,
+                wg_sim,
+                wg_sim,
+            );
             vi = 1 - vi;
 
             // Advect velocity (with viscosity!) & fields
-            dispatch_bg(&mut enc, &pipes.p_advect, &bg_vel_advect[vi], off_vel, wg_sim, wg_sim);
+            dispatch_bg(
+                &mut enc,
+                &pipes.p_advect,
+                &bg_vel_advect[vi],
+                off_vel,
+                wg_sim,
+                wg_sim,
+            );
             vi = 1 - vi;
-            dispatch_bg(&mut enc, &pipes.p_advect, &bg_fld_advect[fi][vi], off_fld, wg_sim, wg_sim);
+            dispatch_bg(
+                &mut enc,
+                &pipes.p_advect,
+                &bg_fld_advect[fi][vi],
+                off_fld,
+                wg_sim,
+                wg_sim,
+            );
             fi = 1 - fi;
         }
 
         if let Some(s_off) = shade_off {
-            dispatch_bg(&mut enc, &pipes.p_shade, &bg_shade[fi][vi], s_off, wg_w, wg_h);
+            dispatch_bg(
+                &mut enc,
+                &pipes.p_shade,
+                &bg_shade[fi][vi],
+                s_off,
+                wg_w,
+                wg_h,
+            );
             if let Some(ref fl_bgs) = bg_flow_out {
-                dispatch_bg(&mut enc, &pipes.p_flow_out, &fl_bgs[fi][vi], s_off, wg_w, wg_h);
+                dispatch_bg(
+                    &mut enc,
+                    &pipes.p_flow_out,
+                    &fl_bgs[fi][vi],
+                    s_off,
+                    wg_w,
+                    wg_h,
+                );
             }
         }
 
