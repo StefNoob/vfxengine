@@ -1,0 +1,63 @@
+{
+  "name": "sim3d_blue_inferno",
+  "seed": 108,
+  "grid": "8x8",
+  "atlas_size": 1024,
+  "fps": 30,
+  "playback": "oneshot",
+  "blend": "premultiplied_fire",
+  "style": "realistic",
+  "color_mode": "baked",
+  "palette": [
+    { "pos": 0.0, "color": [0.04, 0.05, 0.12] },
+    { "pos": 0.28, "color": [0.10, 0.20, 0.54] },
+    { "pos": 0.58, "color": [0.14, 0.72, 1.0] },
+    { "pos": 0.84, "color": [0.58, 0.94, 1.0] },
+    { "pos": 1.0, "color": [0.96, 0.99, 1.0] }
+  ],
+  "engine": {
+    "type": "sim3d",
+    "preset": "fireball_explosion",
+    "sim_size": 64,
+    "substeps_per_frame": 2,
+    "pressure_iters": 12,
+    "warmup_steps": 1,
+    "vorticity": 9.8,
+    "buoyancy": 1.75,
+    "curl_strength": 2.2,
+    "expansion_force": 1.3,
+    "density_scale": 4.6,
+    "emission_strength": 2.15,
+    "fire_scatter": 1.2,
+    "ray_steps": 52,
+    "shadow_steps": 6,
+    "ssaa": 2,
+    "use_blackbody": false
+  },
+  "post": {
+    "bloom_strength": 0.58,
+    "bloom_threshold": 0.62,
+    "bloom_radius": 7,
+    "exposure": 1.32,
+    "border_margin": 0.06,
+    "alpha_bleed_px": 16,
+    "auto_frame": true,
+    "target_fill": 0.80,
+    "trim_empty_frames": true
+  },
+  "roblox": {
+    "light_emission": 0.55,
+    "light_influence": 0.1,
+    "brightness": 2.1,
+    "lifetime": [0.8, 1.25],
+    "size_curve": [[0.0, 0.9], [0.24, 2.8], [1.0, 4.2]],
+    "drag": 2.2,
+    "speed": [0.5, 2.0],
+    "spread_angle": [18.0, 18.0],
+    "acceleration": [0.0, 4.5, 0.0],
+    "rotation": [0.0, 360.0],
+    "rot_speed": [-20.0, 20.0],
+    "ability_core_flash": true,
+    "ability_point_light": true
+  }
+}

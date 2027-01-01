@@ -1,0 +1,65 @@
+{
+  "name": "tintable_smoke_puff",
+  "seed": 21,
+  "grid": "8x8",
+  "atlas_size": 1024,
+  "fps": 24,
+  "playback": "oneshot",
+  "blend": "alpha",
+  "style": "realistic",
+  "color_mode": "tintable",
+  "palette": [
+    { "pos": 0.0, "color": [0.18, 0.28, 0.56] },
+    { "pos": 0.5, "color": [0.35, 0.72, 1.0] },
+    { "pos": 1.0, "color": [0.92, 0.98, 1.0] }
+  ],
+  "engine": {
+    "type": "volumetric3d",
+    "archetype": "rolling_smoke",
+    "ray_steps": 52,
+    "shadow_steps": 6,
+    "density_scale": 3.0,
+    "emission_strength": 0.1,
+    "expansion": 0.90,
+    "rise_speed": 0.32,
+    "turbulence_amp": 0.60,
+    "turbulence_freq": 2.4,
+    "warp_strength": 0.46,
+    "erosion_softness": 0.34,
+    "ssaa": 2,
+    "use_blackbody": false
+  },
+  "post": {
+    "bloom_strength": 0.05,
+    "bloom_threshold": 0.95,
+    "bloom_radius": 4,
+    "exposure": 1.22,
+    "border_margin": 0.07,
+    "alpha_bleed_px": 16,
+    "auto_frame": true,
+    "target_fill": 0.78,
+    "trim_empty_frames": true
+  },
+  "roblox": {
+    "light_emission": 0.0,
+    "light_influence": 0.75,
+    "brightness": 1.0,
+    "lifetime": [1.0, 1.8],
+    "size_curve": [[0.0, 1.0], [0.4, 2.6], [1.0, 3.8]],
+    "transparency_curve": [[0.0, 0.25], [0.2, 0.0], [0.8, 0.15], [1.0, 1.0]],
+    "color_curve": [
+      [0.0, [0.92, 0.98, 1.0]],
+      [0.45, [0.35, 0.72, 1.0]],
+      [1.0, [0.18, 0.28, 0.56]]
+    ],
+    "drag": 2.0,
+    "speed": [0.6, 2.0],
+    "spread_angle": [25.0, 25.0],
+    "acceleration": [0.0, 3.0, 0.0],
+    "rotation": [0.0, 360.0],
+    "rot_speed": [-25.0, 25.0],
+    "flipbook_start_random": true,
+    "ability_core_flash": false,
+    "ability_point_light": false
+  }
+}

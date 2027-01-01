@@ -1,0 +1,58 @@
+{
+  "name": "magic_portal_loop",
+  "seed": 33,
+  "grid": "8x8",
+  "atlas_size": 1024,
+  "fps": 30,
+  "playback": "loop",
+  "blend": "additive",
+  "palette": [
+    { "pos": 0.0, "color": [0.08, 0.03, 0.24] },
+    { "pos": 0.35, "color": [0.42, 0.12, 0.94] },
+    { "pos": 0.72, "color": [0.18, 0.84, 1.0] },
+    { "pos": 1.0, "color": [0.95, 0.99, 1.0] }
+  ],
+  "engine": {
+    "type": "field_vfx",
+    "archetype": "portal_vortex",
+    "warp_strength": 0.30,
+    "warp_scale": 2.9,
+    "turbulence": 0.50,
+    "erosion_softness": 0.38,
+    "core_hotness": 1.45,
+    "thickness": 0.22,
+    "arc_span_deg": 360.0,
+    "swirl": 3.4,
+    "lobe_count": 5.0,
+    "ssaa": 2,
+    "motion_blur_samples": 3,
+    "attack": 0.0,
+    "decay": 1.0
+  },
+  "post": {
+    "bloom_strength": 0.65,
+    "bloom_threshold": 0.55,
+    "bloom_radius": 7,
+    "exposure": 1.22,
+    "tonemap": "aces",
+    "border_margin": 0.08,
+    "alpha_bleed_px": 14
+  },
+  "roblox": {
+    "light_emission": 1.0,
+    "light_influence": 0.0,
+    "brightness": 2.0,
+    "lifetime": [1.5, 1.5],
+    "size_curve": [[0.0, 3.0], [1.0, 3.0]],
+    "transparency_curve": [[0.0, 1.0], [0.15, 0.0], [0.85, 0.0], [1.0, 1.0]],
+    "drag": 0.0,
+    "speed": [0.01, 0.01],
+    "spread_angle": [0.0, 0.0],
+    "locked_to_part": true,
+    "orientation": "Enum.ParticleOrientation.VelocityPerpendicular",
+    "emission_direction": "Top",
+    "flipbook_start_random": true,
+    "ability_core_flash": false,
+    "ability_point_light": true
+  }
+}

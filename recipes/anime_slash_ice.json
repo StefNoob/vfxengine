@@ -1,0 +1,56 @@
+{
+  "name": "anime_slash_ice",
+  "seed": 29,
+  "grid": "4x4",
+  "atlas_size": 1024,
+  "fps": 30,
+  "playback": "oneshot",
+  "blend": "additive",
+  "palette": [
+    { "pos": 0.0, "color": [0.05, 0.16, 0.46] },
+    { "pos": 0.38, "color": [0.16, 0.62, 1.0] },
+    { "pos": 0.76, "color": [0.62, 0.93, 1.0] },
+    { "pos": 1.0, "color": [0.96, 0.99, 1.0] }
+  ],
+  "engine": {
+    "type": "field_vfx",
+    "archetype": "slash_arc",
+    "warp_strength": 0.24,
+    "warp_scale": 3.4,
+    "turbulence": 0.52,
+    "erosion_softness": 0.30,
+    "core_hotness": 1.6,
+    "thickness": 0.19,
+    "arc_span_deg": 225.0,
+    "swirl": 2.0,
+    "lobe_count": 6.0,
+    "ssaa": 2,
+    "motion_blur_samples": 4,
+    "attack": 0.14,
+    "decay": 0.72
+  },
+  "post": {
+    "bloom_strength": 0.65,
+    "bloom_threshold": 0.58,
+    "bloom_radius": 7,
+    "exposure": 1.24,
+    "tonemap": "aces",
+    "border_margin": 0.08,
+    "alpha_bleed_px": 16
+  },
+  "roblox": {
+    "light_emission": 0.9,
+    "light_influence": 0.0,
+    "brightness": 2.2,
+    "lifetime": [0.22, 0.36],
+    "size_curve": [[0.0, 2.8], [0.25, 3.8], [1.0, 4.4]],
+    "drag": 1.0,
+    "speed": [0.01, 0.01],
+    "spread_angle": [0.0, 0.0],
+    "locked_to_part": true,
+    "orientation": "Enum.ParticleOrientation.VelocityPerpendicular",
+    "emission_direction": "Front",
+    "ability_core_flash": true,
+    "ability_point_light": true
+  }
+}

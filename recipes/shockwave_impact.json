@@ -1,0 +1,57 @@
+{
+  "name": "shockwave_impact",
+  "seed": 14,
+  "grid": "4x4",
+  "atlas_size": 1024,
+  "fps": 30,
+  "playback": "oneshot",
+  "blend": "additive",
+  "palette": [
+    { "pos": 0.0, "color": [0.18, 0.28, 0.55] },
+    { "pos": 0.42, "color": [0.46, 0.78, 1.0] },
+    { "pos": 0.80, "color": [0.85, 0.95, 1.0] },
+    { "pos": 1.0, "color": [1.0, 1.0, 1.0] }
+  ],
+  "engine": {
+    "type": "field_vfx",
+    "archetype": "shockwave_ring",
+    "warp_strength": 0.18,
+    "warp_scale": 3.4,
+    "turbulence": 0.44,
+    "erosion_softness": 0.34,
+    "core_hotness": 1.45,
+    "thickness": 0.16,
+    "arc_span_deg": 360.0,
+    "swirl": 1.2,
+    "lobe_count": 6.0,
+    "ssaa": 2,
+    "motion_blur_samples": 3,
+    "attack": 0.10,
+    "decay": 0.74
+  },
+  "post": {
+    "bloom_strength": 0.58,
+    "bloom_threshold": 0.58,
+    "bloom_radius": 7,
+    "exposure": 1.20,
+    "tonemap": "aces",
+    "border_margin": 0.08,
+    "alpha_bleed_px": 16
+  },
+  "roblox": {
+    "light_emission": 0.95,
+    "light_influence": 0.0,
+    "brightness": 2.0,
+    "lifetime": [0.30, 0.48],
+    "size_curve": [[0.0, 1.5], [0.25, 4.2], [1.0, 5.5]],
+    "drag": 0.0,
+    "speed": [0.01, 0.01],
+    "spread_angle": [0.0, 0.0],
+    "locked_to_part": true,
+    "orientation": "Enum.ParticleOrientation.VelocityPerpendicular",
+    "emission_direction": "Top",
+    "z_offset": -0.1,
+    "ability_core_flash": true,
+    "ability_point_light": true
+  }
+}

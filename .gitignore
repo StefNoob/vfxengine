@@ -1,0 +1,9 @@
+/target/
+/takes/
+/.claude/
+/dist/
+node_modules/
+*.tgz
+*.pdb
+Thumbs.db
+.DS_Store

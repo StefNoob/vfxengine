@@ -1,0 +1,2259 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>vfxengine V4 — Live Roblox ParticleEmitter Sandbox</title>
+<style>
+:root {
+  --bg: #0b0d13;
+  --panel: #121622;
+  --panel-2: #171d2c;
+  --border: #252e44;
+  --border-hi: #3a4a6e;
+  --text: #e6ecf5;
+  --muted: #8a97b2;
+  --accent: #38bdf8;
+  --accent-2: #22d3ee;
+  --ok: #34d399;
+  --warn: #fbbf24;
+  --bad: #f87171;
+  --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+}
+* { box-sizing: border-box; }
+body {
+  margin: 0;
+  font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+  background: var(--bg);
+  color: var(--text);
+  height: 100vh;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  font-size: 13px;
+}
+header {
+  height: 50px;
+  padding: 0 14px;
+  background: var(--panel);
+  border-bottom: 1px solid var(--border);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-shrink: 0;
+}
+header .brand {
+  font-weight: 700;
+  letter-spacing: .3px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  white-space: nowrap;
+}
+header .brand .tag {
+  color: var(--accent);
+  font-size: 11px;
+  font-weight: 700;
+  padding: 2px 7px;
+  border: 1px solid rgba(56,189,248,.4);
+  border-radius: 99px;
+}
+.layout {
+  flex: 1;
+  display: grid;
+  grid-template-columns: 256px 1fr 340px;
+  min-height: 0;
+}
+aside {
+  background: var(--panel);
+  border-right: 1px solid var(--border);
+  padding: 10px 12px;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-height: 0;
+}
+aside.right {
+  border-right: none;
+  border-left: 1px solid var(--border);
+  padding: 0;
+}
+.right-tabs {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  border-bottom: 1px solid var(--border);
+  background: #0f131d;
+  flex-shrink: 0;
+}
+.right-tabs button {
+  border: none;
+  border-radius: 0;
+  border-bottom: 2px solid transparent;
+  background: transparent;
+  color: var(--muted);
+  padding: 9px 6px;
+  font-weight: 600;
+  font-size: 12px;
+}
+.right-tabs button:hover { color: var(--text); background: rgba(255,255,255,.03); }
+.right-tabs button.active {
+  color: var(--accent);
+  border-bottom-color: var(--accent);
+  background: var(--panel);
+}
+.right-pane {
+  padding: 11px 12px;
+  overflow-y: auto;
+  display: none;
+  flex-direction: column;
+  gap: 8px;
+  flex: 1;
+  min-height: 0;
+}
+.right-pane.active { display: flex; }
+
+.main {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+  padding: 10px 12px;
+  gap: 8px;
+}
+.tabs { display: flex; gap: 5px; flex-wrap: wrap; align-items: center; }
+button, select, input[type="color"], input[type="number"], input[type="text"], textarea {
+  background: #1a2132;
+  color: var(--text);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  padding: 5px 9px;
+  font-size: 12px;
+}
+button, select, input[type="color"] { cursor: pointer; }
+button:hover, select:hover { border-color: var(--border-hi); }
+button:disabled { opacity: .5; cursor: not-allowed; }
+button.active {
+  background: #0ea5e9;
+  border-color: #38bdf8;
+  color: #05111b;
+  font-weight: 600;
+}
+button.primary {
+  background: var(--accent-2);
+  color: #041016;
+  border-color: #67e8f9;
+  font-weight: 700;
+}
+button.warn-btn {
+  background: #f59e0b;
+  color: #160e02;
+  border-color: #fbbf24;
+  font-weight: 700;
+}
+button.mini { padding: 3px 7px; font-size: 11px; }
+textarea {
+  font-family: var(--mono);
+  font-size: 11px;
+  line-height: 1.4;
+  resize: vertical;
+  width: 100%;
+  min-height: 170px;
+}
+
+.take-item {
+  padding: 8px 9px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  cursor: pointer;
+  background: var(--panel-2);
+  transition: border-color .12s, background .12s;
+}
+.take-item:hover { border-color: var(--border-hi); }
+.take-item.selected { border-color: var(--accent); background: #17263c; }
+.take-item .t-title {
+  font-size: 12.5px;
+  font-weight: 600;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.take-item .t-meta {
+  font-size: 11px;
+  color: var(--muted);
+  margin-top: 3px;
+  display: flex;
+  justify-content: space-between;
+  gap: 6px;
+}
+
+.banner {
+  padding: 8px 10px;
+  border-radius: 7px;
+  font-size: 12px;
+  border: 1px solid var(--border);
+  background: #171e2e;
+  display: none;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.banner.show { display: flex; }
+.banner.error { border-color: rgba(248,113,113,.5); background: rgba(248,113,113,.12); color: #fecaca; }
+.banner.info { border-color: rgba(56,189,248,.45); background: rgba(56,189,248,.1); color: #bae6fd; }
+
+.stage-wrap {
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  gap: 8px;
+  grid-template-columns: 1fr;
+}
+.stage-wrap.ab { grid-template-columns: 1fr 1fr; }
+.stage-box {
+  position: relative;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  overflow: hidden;
+  background: #0e1017;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 0;
+}
+.stage-box canvas { width: 100%; height: 100%; display: block; object-fit: contain; }
+.stage-badge {
+  position: absolute;
+  top: 8px;
+  left: 8px;
+  font-size: 11px;
+  font-weight: 600;
+  background: rgba(11,13,19,.82);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  padding: 3px 8px;
+  pointer-events: none;
+  max-width: calc(100% - 16px);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.stage-err {
+  position: absolute;
+  inset: 0;
+  display: none;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  background: rgba(11,13,19,.88);
+  color: var(--muted);
+  padding: 18px;
+  text-align: center;
+}
+.stage-err.show { display: flex; }
+
+.img-wrap {
+  flex: 1;
+  min-height: 0;
+  position: relative;
+  display: none;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  overflow: hidden;
+  background: #0e1017;
+}
+.img-wrap.show { display: flex; align-items: center; justify-content: center; }
+.img-view { width: 100%; height: 100%; object-fit: contain; display: block; }
+.img-fallback {
+  display: none;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 24px;
+  text-align: center;
+  color: var(--muted);
+}
+.img-fallback.show { display: flex; }
+
+.ab-deltas {
+  display: none;
+  gap: 6px;
+  flex-wrap: wrap;
+  align-items: center;
+  padding: 5px 8px;
+  background: var(--panel);
+  border: 1px solid var(--border);
+  border-radius: 7px;
+  font-size: 11px;
+}
+.ab-deltas.show { display: flex; }
+.delta-pill {
+  padding: 2px 7px;
+  border-radius: 99px;
+  border: 1px solid var(--border);
+  background: var(--panel-2);
+  font-family: var(--mono);
+  font-size: 11px;
+}
+.delta-pill.pos { border-color: rgba(52,211,153,.45); color: var(--ok); }
+.delta-pill.neg { border-color: rgba(248,113,113,.45); color: var(--bad); }
+.delta-pill.neu { color: var(--muted); }
+
+.control { display: flex; flex-direction: column; gap: 3px; font-size: 11.5px; }
+.control label { display: flex; justify-content: space-between; align-items: center; color: var(--muted); gap: 6px; }
+.control label b { color: var(--text); font-weight: 600; font-family: var(--mono); font-size: 11px; }
+input[type="range"] { width: 100%; accent-color: var(--accent); margin: 0; }
+.triple { display: grid; grid-template-columns: repeat(3, 1fr); gap: 5px; }
+.triple .sub {
+  background: var(--panel-2);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  padding: 4px 6px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.triple .sub span { font-size: 10px; color: var(--muted); display: flex; justify-content: space-between; }
+.triple .sub b { color: var(--text); font-family: var(--mono); }
+
+.metrics { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+.metric {
+  background: var(--panel-2);
+  border: 1px solid var(--border);
+  border-radius: 7px;
+  padding: 6px 8px;
+}
+.metric .k { font-size: 10px; color: var(--muted); text-transform: uppercase; letter-spacing: .4px; }
+.metric .v { font-size: 15px; font-weight: 700; margin-top: 2px; font-family: var(--mono); }
+.v.ok { color: var(--ok); } .v.warn { color: var(--warn); } .v.bad { color: var(--bad); }
+
+.issue-list { display: flex; flex-direction: column; gap: 5px; }
+.issue-card {
+  padding: 7px 8px;
+  border-radius: 7px;
+  border: 1px solid var(--border);
+  background: var(--panel-2);
+  font-size: 11.5px;
+  line-height: 1.35;
+}
+.issue-card.error { border-color: rgba(248,113,113,.5); background: rgba(248,113,113,.08); }
+.issue-card.warn { border-color: rgba(251,191,36,.45); background: rgba(251,191,36,.07); }
+.issue-card .ic-head { font-weight: 700; font-family: var(--mono); font-size: 11px; margin-bottom: 2px; }
+.issue-card.error .ic-head { color: var(--bad); }
+.issue-card.warn .ic-head { color: var(--warn); }
+
+.rec-item {
+  font-size: 11.5px;
+  color: #cbd5e1;
+  padding: 5px 8px;
+  border-left: 2px solid var(--accent);
+  background: rgba(56,189,248,.06);
+  border-radius: 0 5px 5px 0;
+}
+
+.section-title {
+  font-size: 10.5px;
+  text-transform: uppercase;
+  letter-spacing: .7px;
+  color: var(--muted);
+  margin-top: 4px;
+  font-weight: 700;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+.row { display: flex; gap: 6px; align-items: center; }
+.row > * { flex: 1; }
+.check-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+  color: var(--text);
+  cursor: pointer;
+}
+.check-row input { accent-color: var(--accent); margin: 0; }
+.kbd-hint {
+  font-size: 10.5px;
+  color: var(--muted);
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+kbd {
+  font-family: var(--mono);
+  font-size: 10px;
+  background: #1a2132;
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  padding: 1px 4px;
+  color: var(--text);
+}
+.spinner {
+  display: inline-block;
+  width: 12px;
+  height: 12px;
+  border: 2px solid rgba(255,255,255,.25);
+  border-top-color: var(--accent);
+  border-radius: 50%;
+  animation: spin .7s linear infinite;
+  vertical-align: middle;
+}
+@keyframes spin { to { transform: rotate(360deg); } }
+
+#toast {
+  position: fixed;
+  bottom: 16px;
+  left: 50%;
+  transform: translateX(-50%);
+  background: #0ea5e9;
+  color: #05111b;
+  font-weight: 700;
+  padding: 8px 16px;
+  border-radius: 99px;
+  font-size: 12px;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity .2s;
+  z-index: 99;
+}
+#toast.error { background: var(--bad); color: #1d0505; }
+#toast.show { opacity: 1; }
+</style>
+</head>
+<body>
+<header>
+  <div class="brand">vfxengine <span class="tag">V4 SANDBOX</span></div>
+  <div class="tabs">
+    <button id="modeLive" class="active" title="Shortcut: 1">1 Live Sandbox</button>
+    <button id="modeSheet" title="Shortcut: 2">2 Contact Sheet</button>
+    <button id="modeBoard" title="Shortcut: 3">3 Vision Board</button>
+    <button id="modeDaylight" title="Shortcut: 4">4 Daylight Strip</button>
+    <button id="modeGif" title="Shortcut: 5">5 GIF</button>
+    <button id="btnAb" title="Shortcut: A">A/B Split: OFF</button>
+  </div>
+  <div class="tabs">
+    <button id="btnAutoRefresh" title="Poll /api/takes every 2.5s">Auto-Refresh: OFF</button>
+    <button id="btnRefresh">Refresh</button>
+    <button id="btnCopyLuau" class="primary">Copy Roblox Luau</button>
+  </div>
+</header>
+
+<div class="layout">
+  <aside>
+    <div class="section-title">
+      <span>Takes (<span id="takeCount">0</span>)</span>
+      <input id="takeFilter" type="text" placeholder="Filter..." style="width:120px;padding:2px 6px;font-size:11px;" />
+    </div>
+    <div id="takesBanner" class="banner"></div>
+    <div id="takeList" style="display:flex;flex-direction:column;gap:6px;"></div>
+    <div class="section-title" style="margin-top:auto;">Compare Slot B</div>
+    <select id="selB"><option value="">(None)</option></select>
+  </aside>
+
+  <main class="main">
+    <div class="tabs">
+      <button id="simFlipbook" class="active">Flipbook Inspector</button>
+      <button id="simEmitter">Roblox Emitter Physics</button>
+      <button id="btnEmit" class="primary" title="Shortcut: E">Emit(1)</button>
+      <button id="btnBurst" title="Shortcut: B">Burst(5)</button>
+      <button id="btnPlay" title="Shortcut: Space">Pause</button>
+      <select id="bgSel" style="margin-left:auto;">
+        <option value="dark">BG: Dark Arena</option>
+        <option value="daylight">BG: Roblox Daylight Skybox</option>
+        <option value="overcast">BG: Bright Overcast / Snow</option>
+        <option value="grid3d">BG: 3D Floor + R15 Scale</option>
+        <option value="sunset">BG: Sunset</option>
+        <option value="checker">BG: Alpha Checker</option>
+      </select>
+    </div>
+
+    <div id="abDeltas" class="ab-deltas"></div>
+
+    <div id="stageWrap" class="stage-wrap">
+      <div class="stage-box" id="boxA">
+        <canvas id="cvA" width="640" height="640"></canvas>
+        <div class="stage-badge" id="badgeA">Take A</div>
+        <div class="stage-err" id="errA"></div>
+      </div>
+      <div class="stage-box" id="boxB" style="display:none;">
+        <canvas id="cvB" width="640" height="640"></canvas>
+        <div class="stage-badge" id="badgeB">Take B</div>
+        <div class="stage-err" id="errB"></div>
+      </div>
+    </div>
+
+    <div id="imgWrap" class="img-wrap">
+      <img id="imgView" class="img-view" alt="diagnostic preview" />
+      <div id="imgFallback" class="img-fallback"></div>
+    </div>
+
+    <div class="row" style="gap:6px;">
+      <button id="ovNormal" class="active">Overlay: Normal</button>
+      <button id="ovOnion">Onion-Skin Trail</button>
+      <button id="ovAlpha">Alpha Silhouette</button>
+      <button id="ovHeat">Thickness Heatmap</button>
+    </div>
+
+    <div class="control">
+      <label>
+        <span>Frame Scrub / Speed</span>
+        <b id="lblFrame">00 / 00 (t=0.00)</b>
+      </label>
+      <div class="row">
+        <input id="scrub" type="range" min="0" max="15" step="1" value="0" style="flex:3;" />
+        <select id="speedSel" style="flex:1;">
+          <option value="0.25">0.25x</option>
+          <option value="0.5">0.5x</option>
+          <option value="1" selected>1.0x</option>
+          <option value="1.5">1.5x</option>
+          <option value="2">2.0x</option>
+        </select>
+      </div>
+    </div>
+
+    <div class="kbd-hint">
+      <span><kbd>Space</kbd> Play/Pause</span>
+      <span><kbd>←</kbd><kbd>→</kbd> Step</span>
+      <span><kbd>1</kbd>-<kbd>5</kbd> Views</span>
+      <span><kbd>E</kbd> Emit</span>
+      <span><kbd>B</kbd> Burst</span>
+      <span><kbd>A</kbd> A/B</span>
+    </div>
+  </main>
+
+  <aside class="right">
+    <div class="right-tabs">
+      <button id="tabEmitter" class="active">Emitter</button>
+      <button id="tabAudit">Audit</button>
+      <button id="tabTweak">Live Tweak</button>
+    </div>
+
+    <!-- PANE 1: ROBLOX PARTICLE EMITTER CONTROLS -->
+    <div id="paneEmitter" class="right-pane active">
+      <div class="section-title">
+        <span>Flipbook &amp; Blending</span>
+        <button id="btnResetEmitter" class="mini">Sync Recipe</button>
+      </div>
+
+      <div class="row">
+        <div class="control">
+          <label><span>FlipbookMode</span></label>
+          <select id="rMode">
+            <option value="oneshot">OneShot</option>
+            <option value="loop">Loop</option>
+            <option value="pingpong">PingPong</option>
+          </select>
+        </div>
+        <div class="control">
+          <label><span>Orientation</span></label>
+          <select id="rOrient">
+            <option value="FacingCamera">FacingCamera</option>
+            <option value="FacingCameraWorldUp">FacingCameraWorldUp</option>
+            <option value="VelocityParallel">VelocityParallel</option>
+            <option value="VelocityPerpendicular">VelocityPerpendicular</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="row">
+        <label class="check-row"><input id="rStartRand" type="checkbox" /> FlipbookStartRandom</label>
+        <label class="check-row"><input id="chkBloom" type="checkbox" checked /> Live Bloom FX</label>
+      </div>
+
+      <div class="control"><label><span>FlipbookFramerate (max 30)</span><b id="vFps">30 fps</b></label><input id="rFps" type="range" min="1" max="30" step="1" value="30" /></div>
+      <div class="control"><label><span>Lifetime (s)</span><b id="vLife">0.80s</b></label><input id="rLife" type="range" min="0.15" max="3.0" step="0.02" value="0.80" /></div>
+      <div class="control"><label><span>LightEmission (continuous)</span><b id="vLE">0.65</b></label><input id="rLE" type="range" min="0" max="1" step="0.02" value="0.65" /></div>
+      <div class="control"><label><span>LightInfluence</span><b id="vLI">0.25</b></label><input id="rLI" type="range" min="0" max="1" step="0.05" value="0.25" /></div>
+      <div class="control"><label><span>Brightness</span><b id="vBr">1.40</b></label><input id="rBr" type="range" min="0.4" max="3.5" step="0.05" value="1.40" /></div>
+
+      <div class="section-title">Curves (NumberSequence)</div>
+      <div class="control"><label><span>Size Multiplier (studs)</span><b id="vSize">1.00x</b></label><input id="rSize" type="range" min="0.3" max="2.6" step="0.05" value="1.0" /></div>
+      <div class="triple">
+        <div class="sub"><span>Sz Start<b id="vSz0">0.65</b></span><input id="rSz0" type="range" min="0.1" max="3.0" step="0.05" value="0.65" /></div>
+        <div class="sub"><span>Sz Peak<b id="vSz1">1.00</b></span><input id="rSz1" type="range" min="0.1" max="3.0" step="0.05" value="1.00" /></div>
+        <div class="sub"><span>Sz End<b id="vSz2">1.25</b></span><input id="rSz2" type="range" min="0.1" max="3.0" step="0.05" value="1.25" /></div>
+      </div>
+
+      <div class="triple">
+        <div class="sub"><span>Tr Start<b id="vTr0">0.00</b></span><input id="rTr0" type="range" min="0" max="1" step="0.05" value="0.00" /></div>
+        <div class="sub"><span>Tr Mid<b id="vTr1">0.00</b></span><input id="rTr1" type="range" min="0" max="1" step="0.05" value="0.00" /></div>
+        <div class="sub"><span>Tr End<b id="vTr2">0.00</b></span><input id="rTr2" type="range" min="0" max="1" step="0.05" value="0.00" /></div>
+      </div>
+
+      <div class="control"><label><span>Squash (-2 wide .. +2 tall)</span><b id="vSquash">0.00</b></label><input id="rSquash" type="range" min="-1.5" max="1.5" step="0.05" value="0.0" /></div>
+
+      <div class="section-title">Emitter Physics</div>
+      <div class="control"><label><span>Rate (Emitter Mode)</span><b id="vRate">0/s</b></label><input id="rRate" type="range" min="0" max="20" step="1" value="0" /></div>
+      <div class="control"><label><span>Speed</span><b id="vSpd">90</b></label><input id="rSpd" type="range" min="0" max="260" step="5" value="90" /></div>
+      <div class="control"><label><span>Drag</span><b id="vDrag">1.5</b></label><input id="rDrag" type="range" min="0" max="6" step="0.1" value="1.5" /></div>
+      <div class="control"><label><span>Acceleration Y (gravity)</span><b id="vAccY">0</b></label><input id="rAccY" type="range" min="-220" max="220" step="10" value="0" /></div>
+      <div class="triple">
+        <div class="sub"><span>Rot°<b id="vRot">0</b></span><input id="rRot" type="range" min="-180" max="180" step="5" value="0" /></div>
+        <div class="sub"><span>RotSpd<b id="vRotSpd">0</b></span><input id="rRotSpd" type="range" min="-360" max="360" step="10" value="0" /></div>
+        <div class="sub"><span>ZOff<b id="vZOff">0.0</b></span><input id="rZOff" type="range" min="-4" max="4" step="0.2" value="0" /></div>
+      </div>
+
+      <div class="control">
+        <label><span>ColorSequence Tint (Live)</span></label>
+        <div class="row">
+          <input id="tint1" type="color" value="#ffffff" />
+          <input id="tint2" type="color" value="#ffffff" />
+          <button id="btnResetTint">Reset</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- PANE 2: AUDIT METRICS, ISSUES & RECOMMENDATIONS -->
+    <div id="paneAudit" class="right-pane">
+      <div class="section-title">Audit Summary (Take A)</div>
+      <div class="metrics">
+        <div class="metric"><div class="k">Score</div><div class="v" id="mScore">--</div></div>
+        <div class="metric"><div class="k">Lineiness</div><div class="v" id="mLine">--</div></div>
+        <div class="metric"><div class="k">Mass Hierarchy</div><div class="v" id="mMass">--</div></div>
+        <div class="metric"><div class="k">Neg Space</div><div class="v" id="mNeg">--</div></div>
+        <div class="metric"><div class="k">Daylight Vis</div><div class="v" id="mDay">--</div></div>
+        <div class="metric"><div class="k">Evolution</div><div class="v" id="mEvo">--</div></div>
+        <div class="metric"><div class="k">Mobile Tier</div><div class="v" id="mMobile" style="font-size:13px;">--</div></div>
+        <div class="metric"><div class="k">Style / Mode</div><div class="v" id="mStyle" style="font-size:12px;">--</div></div>
+      </div>
+
+      <div class="metrics">
+        <div class="metric"><div class="k">Border Max A</div><div class="v" id="mBorder" style="font-size:13px;">--</div></div>
+        <div class="metric"><div class="k">Pop / Seam</div><div class="v" id="mTemp" style="font-size:12px;">--</div></div>
+      </div>
+
+      <div class="section-title">Detected Issues (<span id="issueCount">0</span>)</div>
+      <div id="issueList" class="issue-list"></div>
+
+      <div class="section-title">Recommendations</div>
+      <div id="recList" class="issue-list"></div>
+    </div>
+
+    <!-- PANE 3: LIVE TWEAK & RE-RENDER ON GPU -->
+    <div id="paneTweak" class="right-pane">
+      <div class="section-title">
+        <span>Quick Recipe Tweaks</span>
+        <button id="btnReloadRecipe" class="mini">Reload JSON</button>
+      </div>
+      <div id="tweakBanner" class="banner"></div>
+
+      <div class="row">
+        <div class="control">
+          <label><span>Seed</span></label>
+          <div class="row" style="gap:4px;">
+            <input id="twSeed" type="number" min="0" step="1" value="1" />
+            <button id="btnRandSeed" class="mini" style="flex:0 0 auto;" title="Random seed">Rand</button>
+          </div>
+        </div>
+        <div class="control">
+          <label><span>FPS</span></label>
+          <input id="twFps" type="number" min="1" max="30" step="1" value="30" />
+        </div>
+      </div>
+
+      <div class="row">
+        <div class="control">
+          <label><span>Style</span></label>
+          <select id="twStyle">
+            <option value="realistic">realistic</option>
+            <option value="stylized_anime">stylized_anime</option>
+            <option value="painterly_ink">painterly_ink</option>
+          </select>
+        </div>
+        <div class="control">
+          <label><span>Blend</span></label>
+          <select id="twBlend">
+            <option value="premultiplied_fire">premultiplied_fire</option>
+            <option value="alpha">alpha</option>
+            <option value="additive">additive</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="row">
+        <div class="control">
+          <label><span>Color Mode</span></label>
+          <select id="twColorMode">
+            <option value="baked">baked</option>
+            <option value="tintable">tintable</option>
+          </select>
+        </div>
+        <div class="control">
+          <label><span>Playback</span></label>
+          <select id="twPlayback">
+            <option value="one_shot">one_shot</option>
+            <option value="loop">loop</option>
+            <option value="ping_pong">ping_pong</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="control"><label><span>Bloom Strength</span><b id="vTwBloom">0.45</b></label><input id="twBloom" type="range" min="0" max="1.2" step="0.05" value="0.45" /></div>
+      <div class="control"><label><span>Exposure</span><b id="vTwExp">1.15</b></label><input id="twExp" type="range" min="0.4" max="2.5" step="0.05" value="1.15" /></div>
+
+      <div class="row">
+        <label class="check-row"><input id="twAutoFrame" type="checkbox" /> auto_frame</label>
+        <label class="check-row"><input id="twTrim" type="checkbox" /> trim_empty</label>
+      </div>
+
+      <div class="control">
+        <label><span>Palette Mid / Hot Stops</span></label>
+        <div class="row">
+          <input id="twPal1" type="color" value="#e86a17" title="Mid stop" />
+          <input id="twPal2" type="color" value="#fff4c4" title="Hot core stop" />
+          <button id="btnApplyQuick" class="mini">Apply to JSON</button>
+        </div>
+      </div>
+
+      <div class="row" style="margin-top:4px;">
+        <button id="btnGpuRender" class="primary">Re-Render on GPU</button>
+      </div>
+
+      <div class="section-title">Auto-Refine on GPU</div>
+      <div class="row">
+        <div class="control">
+          <label><span>Rounds</span></label>
+          <input id="twRounds" type="number" min="1" max="5" value="3" />
+        </div>
+        <div class="control">
+          <label><span>Target Score</span></label>
+          <input id="twTarget" type="number" min="60" max="100" value="92" />
+        </div>
+      </div>
+      <button id="btnGpuRefine" class="warn-btn">Auto-Refine</button>
+
+      <div class="section-title">Editable recipe.json</div>
+      <textarea id="recipeJson" spellcheck="false" placeholder="Select a take to load its recipe.json..."></textarea>
+    </div>
+  </aside>
+</div>
+<div id="toast"></div>
+
+<script>
+const MAX_CACHE_ENTRIES = 192;
+
+const state = {
+  takes: [],
+  takesSig: '',
+  filter: '',
+  takeA: null, imgA: null, recipeA: null, auditA: null,
+  takeB: null, imgB: null,
+  viewMode: 'live',
+  simMode: 'flipbook',
+  overlay: 'normal',
+  bg: 'dark',
+  ab: false,
+  playing: true,
+  speed: 1.0,
+  elapsed: 0,
+  normT: 0,
+  frameIdx: 0,
+  particlesA: [],
+  particlesB: [],
+  emitAcc: 0,
+  heatCache: new Map(),
+  autoRefreshTimer: null,
+  busy: false,
+};
+
+const $ = (id) => document.getElementById(id);
+
+let toastTimer = null;
+function toast(msg, isError = false) {
+  const t = $('toast');
+  t.textContent = msg;
+  t.classList.toggle('error', isError);
+  t.classList.add('show');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => t.classList.remove('show'), 2200);
+}
+
+function setBanner(elId, msg, kind = 'info') {
+  const el = $(elId);
+  if (!msg) {
+    el.className = 'banner';
+    el.textContent = '';
+    return;
+  }
+  el.className = `banner show ${kind}`;
+  el.textContent = msg;
+}
+
+function parseGrid(g) {
+  const p = String(g || '8x8').toLowerCase().split('x').map(Number);
+  const cols = p[0] > 0 ? p[0] : 8;
+  const rows = p[1] > 0 ? p[1] : 8;
+  return { cols, rows, count: cols * rows };
+}
+
+function normalizePlayback(pb) {
+  const s = String(pb || 'oneshot').toLowerCase().replace(/[^a-z]/g, '');
+  if (s === 'loop' || s === 'seamless') return 'loop';
+  if (s === 'pingpong') return 'pingpong';
+  return 'oneshot';
+}
+
+function fileUrl(take, name) {
+  return `/api/file/${encodeURIComponent(take._folder)}/${encodeURIComponent(name)}?v=${encodeURIComponent(take.created_unix || 0)}`;
+}
+
+function recipeUrl(take) {
+  return `/api/recipe/${encodeURIComponent(take._folder)}?v=${encodeURIComponent(take.created_unix || 0)}`;
+}
+
+async function fetchJsonChecked(url, options) {
+  const res = await fetch(url, options);
+  const text = await res.text();
+  let data = null;
+  try { data = text ? JSON.parse(text) : null; } catch (_) {}
+  if (!res.ok) {
+    const errMsg = (data && data.error) ? data.error : `HTTP ${res.status} (${res.statusText || 'error'})`;
+    throw new Error(errMsg);
+  }
+  if (data === null) throw new Error('Invalid JSON response from server');
+  return data;
+}
+
+function hexToRgb(h) {
+  const s = String(h || '#ffffff').replace('#', '');
+  if (s.length !== 6) return [255, 255, 255];
+  return [parseInt(s.slice(0, 2), 16), parseInt(s.slice(2, 4), 16), parseInt(s.slice(4, 6), 16)];
+}
+
+function rgbFloatToHex(arr) {
+  if (!Array.isArray(arr) || arr.length < 3) return '#ffffff';
+  const c = (v) => Math.max(0, Math.min(255, Math.round(v * 255))).toString(16).padStart(2, '0');
+  return `#${c(arr[0])}${c(arr[1])}${c(arr[2])}`;
+}
+
+function hexToRgbFloat(h) {
+  const [r, g, b] = hexToRgb(h);
+  return [+(r / 255).toFixed(4), +(g / 255).toFixed(4), +(b / 255).toFixed(4)];
+}
+
+function lerpColor(c1, c2, t) {
+  return [c1[0] + (c2[0] - c1[0]) * t, c1[1] + (c2[1] - c1[1]) * t, c1[2] + (c2[2] - c1[2]) * t];
+}
+
+function evalThreePointCurve(v0, v1, v2, t, midT = 0.35) {
+  if (t <= midT) return v0 + (v1 - v0) * (midT > 0 ? t / midT : 0);
+  const denom = Math.max(1e-4, 1 - midT);
+  return v1 + (v2 - v1) * ((t - midT) / denom);
+}
+
+function computeFrameIndex(mode, count, tNorm, ageSec, fps, startOffset = 0) {
+  if (count <= 1) return 0;
+  if (mode === 'oneshot') {
+    const idx = Math.floor(Math.max(0, Math.min(0.99999, tNorm)) * count);
+    return Math.max(0, Math.min(count - 1, idx));
+  }
+  const step = Math.floor(Math.max(0, ageSec) * fps) + startOffset;
+  if (mode === 'loop') {
+    return ((step % count) + count) % count;
+  }
+  // PingPong: 0 -> count-1 -> 0
+  const period = Math.max(1, 2 * count - 2);
+  const m = ((step % period) + period) % period;
+  return m < count ? m : period - m;
+}
+
+function colorClass(val, good, warn) {
+  return val >= good ? 'ok' : (val >= warn ? 'warn' : 'bad');
+}
+
+function renderTakeList() {
+  const list = $('takeList');
+  const selB = $('selB');
+  const prevB = state.takeB ? state.takeB._folder : selB.value;
+  const q = state.filter.trim().toLowerCase();
+  const filtered = q
+    ? state.takes.filter((t) => `${t.name} ${t.engine} ${t.grid} ${t._folder}`.toLowerCase().includes(q))
+    : state.takes;
+
+  $('takeCount').textContent = `${filtered.length}${q ? '/' + state.takes.length : ''}`;
+  list.textContent = '';
+
+  if (filtered.length === 0) {
+    const empty = document.createElement('div');
+    empty.style.cssText = 'color:var(--muted);font-size:12px;padding:12px 4px;text-align:center;';
+    empty.textContent = state.takes.length === 0
+      ? 'No takes found. Render a VFX take via CLI, MCP, or Live Tweak.'
+      : 'No takes match filter.';
+    list.appendChild(empty);
+  } else {
+    filtered.forEach((t) => {
+      const el = document.createElement('div');
+      el.className = 'take-item' + (state.takeA && state.takeA._folder === t._folder ? ' selected' : '');
+      el.dataset.folder = t._folder;
+
+      const title = document.createElement('div');
+      title.className = 't-title';
+      title.textContent = t.name || t._folder;
+
+      const meta = document.createElement('div');
+      meta.className = 't-meta';
+
+      const left = document.createElement('span');
+      left.textContent = `${t.engine || '?'} ${t.grid || ''}`;
+
+      const right = document.createElement('span');
+      const score = Number(t.audit_score ?? 0);
+      right.className = 'v ' + colorClass(score, 90, 70);
+      right.style.cssText = 'font-size:11px;margin:0;';
+      right.textContent = `${score}/100`;
+
+      meta.appendChild(left);
+      meta.appendChild(right);
+      el.appendChild(title);
+      el.appendChild(meta);
+      el.addEventListener('click', () => selectA(t));
+      list.appendChild(el);
+    });
+  }
+
+  selB.textContent = '';
+  const noneOpt = document.createElement('option');
+  noneOpt.value = '';
+  noneOpt.textContent = '(None)';
+  selB.appendChild(noneOpt);
+  state.takes.forEach((t) => {
+    const opt = document.createElement('option');
+    opt.value = t._folder;
+    opt.textContent = `${t.name || t._folder} (${t.audit_score ?? 0})`;
+    selB.appendChild(opt);
+  });
+  if (prevB && state.takes.some((t) => t._folder === prevB)) {
+    selB.value = prevB;
+  }
+}
+
+async function loadTakes(selectFolder = null, silent = false) {
+  try {
+    const takes = await fetchJsonChecked('/api/takes', { cache: 'no-store' });
+    if (!Array.isArray(takes)) throw new Error('Expected JSON array from /api/takes');
+    const sig = takes.map((t) => `${t._folder}:${t.created_unix}:${t.audit_score}`).join('|');
+    setBanner('takesBanner', '');
+
+    if (silent && sig === state.takesSig) return;
+    state.takes = takes;
+    state.takesSig = sig;
+    renderTakeList();
+
+    if (selectFolder) {
+      const target = state.takes.find((t) => t._folder === selectFolder);
+      if (target) await selectA(target);
+    } else if (!state.takeA && state.takes.length > 0) {
+      await selectA(state.takes[0]);
+    } else if (state.takeA) {
+      const updated = state.takes.find((t) => t._folder === state.takeA._folder);
+      if (updated && updated.created_unix !== state.takeA.created_unix) {
+        await selectA(updated);
+      }
+    }
+  } catch (err) {
+    if (!silent) {
+      setBanner('takesBanner', `Failed to load takes: ${err.message}`, 'error');
+      toast(`Error loading takes: ${err.message}`, true);
+    }
+  }
+}
+
+function loadImg(url) {
+  return new Promise((resolve) => {
+    const im = new Image();
+    im.crossOrigin = 'anonymous';
+    im.onload = () => resolve(im);
+    im.onerror = () => resolve(null);
+    im.src = url;
+  });
+}
+
+function setStageError(errId, msg) {
+  const el = $(errId);
+  el.textContent = '';
+  if (!msg) {
+    el.classList.remove('show');
+    return;
+  }
+  const b = document.createElement('strong');
+  b.style.color = 'var(--bad)';
+  b.textContent = 'Preview Unavailable';
+  const p = document.createElement('div');
+  p.textContent = msg;
+  el.appendChild(b);
+  el.appendChild(p);
+  el.classList.add('show');
+}
+
+function syncRange(id, valId, value, suffix = '', digits = 2) {
+  const el = $(id);
+  const clamped = Math.max(Number(el.min), Math.min(Number(el.max), Number(value)));
+  el.value = String(clamped);
+  if (valId) {
+    const num = digits === 0 ? Math.round(clamped) : clamped.toFixed(digits);
+    $(valId).textContent = `${num}${suffix}`;
+  }
+}
+
+function hydrateEmitterFromRecipe(take, recipe) {
+  const mode = normalizePlayback((recipe && recipe.playback) || take.playback);
+  $('rMode').value = mode;
+  const fps = Math.min(30, Math.max(1, Math.round((recipe && recipe.fps) || 30)));
+  syncRange('rFps', 'vFps', fps, ' fps', 0);
+
+  const rx = (recipe && recipe.roblox) || {};
+  const life = Array.isArray(rx.lifetime) ? (rx.lifetime[0] + rx.lifetime[1]) * 0.5 : 0.8;
+  syncRange('rLife', 'vLife', life, 's', 2);
+  syncRange('rLE', 'vLE', rx.light_emission ?? 0.65, '', 2);
+  syncRange('rLI', 'vLI', rx.light_influence ?? 0.25, '', 2);
+  syncRange('rBr', 'vBr', rx.brightness ?? 1.4, '', 2);
+  syncRange('rDrag', 'vDrag', rx.drag ?? 1.5, '', 1);
+  syncRange('rZOff', 'vZOff', rx.z_offset ?? 0, '', 1);
+  $('rStartRand').checked = Boolean(rx.flipbook_start_random);
+
+  const orientRaw = String(rx.orientation || 'FacingCamera').replace(/^Enum\.ParticleOrientation\./, '');
+  if ([...$('rOrient').options].some((o) => o.value === orientRaw)) {
+    $('rOrient').value = orientRaw;
+  } else {
+    $('rOrient').value = 'FacingCamera';
+  }
+
+  const spd = Array.isArray(rx.speed) ? Math.min(260, Math.round(((rx.speed[0] + rx.speed[1]) * 0.5) * 45)) : 90;
+  syncRange('rSpd', 'vSpd', spd, '', 0);
+  const accY = Array.isArray(rx.acceleration) ? Math.round((rx.acceleration[1] || 0) * 10) : 0;
+  syncRange('rAccY', 'vAccY', accY, '', 0);
+  const rot = Array.isArray(rx.rotation) ? Math.round((rx.rotation[0] + rx.rotation[1]) * 0.5) : 0;
+  syncRange('rRot', 'vRot', rot, '', 0);
+  const rotSpd = Array.isArray(rx.rot_speed) ? Math.round((rx.rot_speed[0] + rx.rot_speed[1]) * 0.5) : 0;
+  syncRange('rRotSpd', 'vRotSpd', rotSpd, '', 0);
+
+  // Size curve
+  if (Array.isArray(rx.size_curve) && rx.size_curve.length >= 1) {
+    const pts = rx.size_curve;
+    const p0 = pts[0][1] ?? 0.65;
+    const p1 = pts[Math.floor(pts.length / 2)][1] ?? 1.0;
+    const p2 = pts[pts.length - 1][1] ?? 1.25;
+    syncRange('rSz0', 'vSz0', p0, '', 2);
+    syncRange('rSz1', 'vSz1', p1, '', 2);
+    syncRange('rSz2', 'vSz2', p2, '', 2);
+  } else {
+    syncRange('rSz0', 'vSz0', 0.65, '', 2);
+    syncRange('rSz1', 'vSz1', 1.0, '', 2);
+    syncRange('rSz2', 'vSz2', 1.25, '', 2);
+  }
+
+  // Transparency curve
+  if (Array.isArray(rx.transparency_curve) && rx.transparency_curve.length >= 1) {
+    const pts = rx.transparency_curve;
+    const gVal = (pt) => Array.isArray(pt) ? pt[1] : 0;
+    syncRange('rTr0', 'vTr0', gVal(pts[0]), '', 2);
+    syncRange('rTr1', 'vTr1', gVal(pts[Math.floor(pts.length / 2)]), '', 2);
+    syncRange('rTr2', 'vTr2', gVal(pts[pts.length - 1]), '', 2);
+  } else {
+    syncRange('rTr0', 'vTr0', 0, '', 2);
+    syncRange('rTr1', 'vTr1', 0, '', 2);
+    syncRange('rTr2', 'vTr2', 0, '', 2);
+  }
+
+  // Squash
+  if (Array.isArray(rx.squash_curve) && rx.squash_curve.length >= 1) {
+    const mid = rx.squash_curve[Math.floor(rx.squash_curve.length / 2)];
+    syncRange('rSquash', 'vSquash', Array.isArray(mid) ? mid[1] : 0, '', 2);
+  } else {
+    syncRange('rSquash', 'vSquash', 0, '', 2);
+  }
+
+  // Tint from color_curve if tintable
+  if (recipe && recipe.color_mode === 'tintable' && Array.isArray(rx.color_curve) && rx.color_curve.length >= 1) {
+    $('tint1').value = rgbFloatToHex(rx.color_curve[0][1]);
+    $('tint2').value = rgbFloatToHex(rx.color_curve[rx.color_curve.length - 1][1]);
+  } else {
+    $('tint1').value = '#ffffff';
+    $('tint2').value = '#ffffff';
+  }
+}
+
+function hydrateTweakFromRecipe(recipe) {
+  if (!recipe) {
+    $('recipeJson').value = '';
+    setBanner('tweakBanner', 'recipe.json unavailable for this take.', 'error');
+    return;
+  }
+  setBanner('tweakBanner', '');
+  $('recipeJson').value = JSON.stringify(recipe, null, 2);
+  $('twSeed').value = recipe.seed ?? 0;
+  $('twFps').value = Math.min(30, Math.max(1, Math.round(recipe.fps ?? 30)));
+  if ([...$('twStyle').options].some((o) => o.value === recipe.style)) $('twStyle').value = recipe.style;
+  if ([...$('twBlend').options].some((o) => o.value === recipe.blend)) $('twBlend').value = recipe.blend;
+  if ([...$('twColorMode').options].some((o) => o.value === recipe.color_mode)) $('twColorMode').value = recipe.color_mode;
+  const pb = normalizePlayback(recipe.playback);
+  $('twPlayback').value = pb === 'loop' ? 'loop' : pb === 'pingpong' ? 'ping_pong' : 'one_shot';
+
+  const post = recipe.post || {};
+  syncRange('twBloom', 'vTwBloom', post.bloom_strength ?? 0.45, '', 2);
+  syncRange('twExp', 'vTwExp', post.exposure ?? 1.15, '', 2);
+  $('twAutoFrame').checked = Boolean(post.auto_frame);
+  $('twTrim').checked = Boolean(post.trim_empty_frames);
+
+  if (Array.isArray(recipe.palette) && recipe.palette.length >= 2) {
+    const mid = recipe.palette[Math.floor(recipe.palette.length / 2)];
+    const hot = recipe.palette[recipe.palette.length - 1];
+    $('twPal1').value = rgbFloatToHex(mid.color);
+    $('twPal2').value = rgbFloatToHex(hot.color);
+  }
+}
+
+async function fetchRecipeForTake(take) {
+  try {
+    return await fetchJsonChecked(recipeUrl(take), { cache: 'no-store' });
+  } catch (_) {
+    try {
+      return await fetchJsonChecked(fileUrl(take, 'recipe.json'), { cache: 'no-store' });
+    } catch (__) {
+      return null;
+    }
+  }
+}
+
+async function fetchAuditForTake(take) {
+  try {
+    return await fetchJsonChecked(fileUrl(take, 'audit.json'), { cache: 'no-store' });
+  } catch (_) {
+    return null;
+  }
+}
+
+function updateAuditPanel(take, audit) {
+  const sc = Number(audit?.score ?? take.audit_score ?? 0);
+  const gr = audit?.grade ?? take.audit_grade ?? '-';
+  $('mScore').textContent = `${sc} (${gr})`;
+  $('mScore').className = 'v ' + colorClass(sc, 90, 70);
+
+  const ln = Number(audit?.lineiness_score ?? take.lineiness_score ?? 0);
+  $('mLine').textContent = ln.toFixed(1);
+  $('mLine').className = 'v ' + (ln < 20 ? 'ok' : (ln < 35 ? 'warn' : 'bad'));
+
+  const ms = Number(audit?.thickness?.mass_hierarchy_score ?? take.mass_hierarchy_score ?? 0);
+  $('mMass').textContent = ms ? ms.toFixed(0) : '--';
+  $('mMass').className = 'v ' + colorClass(ms || 80, 72, 50);
+
+  const ng = Number(audit?.negative_space_score ?? take.negative_space_score ?? 0);
+  $('mNeg').textContent = ng ? ng.toFixed(0) : '--';
+  $('mNeg').className = 'v ' + colorClass(ng || 40, 35, 18);
+
+  const dy = Number(audit?.daylight_visibility_score ?? take.daylight_visibility_score ?? 0);
+  $('mDay').textContent = dy ? dy.toFixed(0) : '--';
+  $('mDay').className = 'v ' + colorClass(dy || 80, 60, 38);
+
+  const evo = audit?.silhouette_evolution_score;
+  $('mEvo').textContent = typeof evo === 'number' ? evo.toFixed(0) : '--';
+  $('mEvo').className = 'v ' + (typeof evo === 'number' ? colorClass(evo, 45, 22) : '');
+
+  const mob = audit?.mobile_budget?.cost_tier;
+  $('mMobile').textContent = mob ? `${mob} (${(audit.mobile_budget.vram_mipmapped_mb || 0).toFixed(1)}MB)` : '--';
+  $('mMobile').className = 'v ' + (mob === 'low' ? 'ok' : mob === 'medium' ? 'warn' : mob === 'high' ? 'bad' : '');
+
+  $('mStyle').textContent = `${take.style || 'realistic'} / ${take.color_mode || 'baked'}`;
+
+  const bMax = audit?.border?.max_border_alpha;
+  const bCnt = audit?.border?.clipped_frames?.length ?? 0;
+  $('mBorder').textContent = typeof bMax === 'number' ? `${bMax} (${bCnt}f)` : '--';
+  $('mBorder').className = 'v ' + (bCnt === 0 ? 'ok' : bMax > 64 ? 'bad' : 'warn');
+
+  const pop = audit?.temporal?.popping_ratio;
+  const seam = audit?.temporal?.loop_seam_ratio;
+  $('mTemp').textContent = typeof pop === 'number'
+    ? `pop ${pop.toFixed(2)}${typeof seam === 'number' ? ` / seam ${seam.toFixed(2)}` : ''}`
+    : '--';
+  $('mTemp').className = 'v ' + (typeof pop === 'number' && pop > 3.8 ? 'warn' : 'ok');
+
+  const issues = Array.isArray(audit?.issues) ? audit.issues : [];
+  $('issueCount').textContent = String(issues.length);
+  const il = $('issueList');
+  il.textContent = '';
+  if (issues.length === 0) {
+    const ok = document.createElement('div');
+    ok.className = 'issue-card';
+    ok.style.color = 'var(--ok)';
+    ok.textContent = audit ? 'No issues detected.' : 'Detailed audit.json not found for this take.';
+    il.appendChild(ok);
+  } else {
+    issues.forEach((iss) => {
+      const card = document.createElement('div');
+      card.className = `issue-card ${iss.severity === 'error' ? 'error' : 'warn'}`;
+      const head = document.createElement('div');
+      head.className = 'ic-head';
+      const framesTxt = Array.isArray(iss.frames) && iss.frames.length
+        ? ` [f: ${iss.frames.slice(0, 8).join(',')}${iss.frames.length > 8 ? '…' : ''}]`
+        : '';
+      head.textContent = `[${String(iss.severity || 'warn').toUpperCase()}] ${iss.code || 'issue'}${framesTxt}`;
+      const body = document.createElement('div');
+      body.textContent = iss.message || '';
+      card.appendChild(head);
+      card.appendChild(body);
+      il.appendChild(card);
+    });
+  }
+
+  const recs = Array.isArray(audit?.recommendations) ? audit.recommendations : [];
+  const rl = $('recList');
+  rl.textContent = '';
+  if (recs.length === 0) {
+    const none = document.createElement('div');
+    none.style.cssText = 'font-size:11.5px;color:var(--muted);';
+    none.textContent = 'No recommendations.';
+    rl.appendChild(none);
+  } else {
+    recs.forEach((r) => {
+      const item = document.createElement('div');
+      item.className = 'rec-item';
+      item.textContent = r;
+      rl.appendChild(item);
+    });
+  }
+}
+
+function updateAbDeltas() {
+  const bar = $('abDeltas');
+  bar.textContent = '';
+  if (!state.ab || !state.takeA || !state.takeB) {
+    bar.classList.remove('show');
+    return;
+  }
+  bar.classList.add('show');
+  const lbl = document.createElement('strong');
+  lbl.style.color = 'var(--muted)';
+  lbl.textContent = 'Delta (A - B):';
+  bar.appendChild(lbl);
+
+  const specs = [
+    { label: 'Score', a: state.takeA.audit_score, b: state.takeB.audit_score, higherBetter: true, digits: 0 },
+    { label: 'Line', a: state.takeA.lineiness_score, b: state.takeB.lineiness_score, higherBetter: false, digits: 1 },
+    { label: 'Mass', a: state.takeA.mass_hierarchy_score, b: state.takeB.mass_hierarchy_score, higherBetter: true, digits: 0 },
+    { label: 'Neg', a: state.takeA.negative_space_score, b: state.takeB.negative_space_score, higherBetter: true, digits: 0 },
+    { label: 'Day', a: state.takeA.daylight_visibility_score, b: state.takeB.daylight_visibility_score, higherBetter: true, digits: 0 },
+  ];
+  specs.forEach((s) => {
+    const va = Number(s.a ?? 0);
+    const vb = Number(s.b ?? 0);
+    const d = va - vb;
+    const pill = document.createElement('span');
+    const isGood = Math.abs(d) < 0.05 ? null : (s.higherBetter ? d > 0 : d < 0);
+    pill.className = 'delta-pill ' + (isGood === null ? 'neu' : isGood ? 'pos' : 'neg');
+    const sign = d > 0 ? '+' : '';
+    pill.textContent = `${s.label} ${sign}${d.toFixed(s.digits)}`;
+    bar.appendChild(pill);
+  });
+}
+
+function clearFrameCache() {
+  state.heatCache.clear();
+}
+
+async function selectA(t) {
+  state.takeA = t;
+  clearFrameCache();
+  setStageError('errA', '');
+
+  document.querySelectorAll('.take-item').forEach((el) => {
+    el.classList.toggle('selected', el.dataset.folder === t._folder);
+  });
+
+  const g = parseGrid(t.grid);
+  $('scrub').max = String(Math.max(0, g.count - 1));
+  $('badgeA').textContent = `A: ${t.name} (${t.grid} | ${t.audit_score}/100 | line ${(t.lineiness_score || 0).toFixed(1)})`;
+
+  const [img, recipe, audit] = await Promise.all([
+    loadImg(fileUrl(t, 'flipbook.png')),
+    fetchRecipeForTake(t),
+    fetchAuditForTake(t),
+  ]);
+  if (state.takeA !== t) return;
+
+  state.imgA = img;
+  state.recipeA = recipe;
+  state.auditA = audit;
+  if (!img) {
+    setStageError('errA', `Could not load flipbook.png for "${t._folder}".`);
+  }
+
+  hydrateEmitterFromRecipe(t, recipe);
+  hydrateTweakFromRecipe(recipe);
+  updateAuditPanel(t, audit);
+  updateAbDeltas();
+  if (state.viewMode !== 'live') updateDiagnosticImg();
+  state.particlesA = [];
+  spawnParticles(state.particlesA, 1);
+}
+
+async function selectB(folder) {
+  const t = state.takes.find((x) => x._folder === folder);
+  if (!t) {
+    state.takeB = null;
+    state.imgB = null;
+    setStageError('errB', '');
+    $('badgeB').textContent = 'Take B (none selected)';
+    updateAbDeltas();
+    return;
+  }
+  state.takeB = t;
+  setStageError('errB', '');
+  $('badgeB').textContent = `B: ${t.name} (${t.grid} | ${t.audit_score}/100 | line ${(t.lineiness_score || 0).toFixed(1)})`;
+  const img = await loadImg(fileUrl(t, 'flipbook.png'));
+  if (state.takeB !== t) return;
+  state.imgB = img;
+  if (!img) setStageError('errB', `Could not load flipbook.png for "${t._folder}".`);
+  updateAbDeltas();
+  state.particlesB = [];
+  spawnParticles(state.particlesB, 1);
+}
+
+function drawR15Silhouette(ctx, cx, footY, studPx) {
+  // Stylized 5.5-stud Roblox R15 scale reference beside emitter origin
+  const h = 5.5 * studPx;
+  ctx.save();
+  ctx.fillStyle = 'rgba(198, 214, 240, 0.22)';
+  ctx.strokeStyle = 'rgba(148, 179, 224, 0.45)';
+  ctx.lineWidth = 1.2;
+
+  const legW = 0.9 * studPx;
+  const legH = 2.0 * studPx;
+  const torsoW = 2.0 * studPx;
+  const torsoH = 2.0 * studPx;
+  const armW = 0.85 * studPx;
+  const armH = 1.9 * studPx;
+  const headR = 0.62 * studPx;
+
+  const drawBox = (x, y, w, bh) => {
+    ctx.fillRect(x, y, w, bh);
+    ctx.strokeRect(x, y, w, bh);
+  };
+  // Legs
+  drawBox(cx - legW - 1, footY - legH, legW, legH);
+  drawBox(cx + 1, footY - legH, legW, legH);
+  // Torso
+  const torsoY = footY - legH - torsoH - 2;
+  drawBox(cx - torsoW / 2, torsoY, torsoW, torsoH);
+  // Arms
+  drawBox(cx - torsoW / 2 - armW - 2, torsoY, armW, armH);
+  drawBox(cx + torsoW / 2 + 2, torsoY, armW, armH);
+  // Head
+  ctx.beginPath();
+  ctx.arc(cx, torsoY - headR - 3, headR, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.stroke();
+
+  // Scale label
+  ctx.fillStyle = 'rgba(180, 200, 232, 0.72)';
+  ctx.font = '11px ui-monospace, monospace';
+  ctx.textAlign = 'center';
+  ctx.fillText('R15 (5.5 studs)', cx, footY + 14);
+  ctx.restore();
+}
+
+function drawBackground(ctx, w, h) {
+  if (state.bg === 'dark') {
+    ctx.fillStyle = '#0e1017';
+    ctx.fillRect(0, 0, w, h);
+  } else if (state.bg === 'daylight') {
+    const g = ctx.createLinearGradient(0, 0, 0, h * 0.72);
+    g.addColorStop(0, '#6aa2dc');
+    g.addColorStop(1, '#9cc4ea');
+    ctx.fillStyle = g;
+    ctx.fillRect(0, 0, w, h * 0.72);
+    ctx.fillStyle = '#6f7680';
+    ctx.fillRect(0, h * 0.72, w, h * 0.28);
+  } else if (state.bg === 'overcast') {
+    // Worst-case bright overcast sky + snow ground (exposes additive washout)
+    const g = ctx.createLinearGradient(0, 0, 0, h * 0.70);
+    g.addColorStop(0, '#dce7f2');
+    g.addColorStop(1, '#f4f7fb');
+    ctx.fillStyle = g;
+    ctx.fillRect(0, 0, w, h * 0.70);
+    const sg = ctx.createLinearGradient(0, h * 0.70, 0, h);
+    sg.addColorStop(0, '#e3eaf2');
+    sg.addColorStop(1, '#cdd8e4');
+    ctx.fillStyle = sg;
+    ctx.fillRect(0, h * 0.70, w, h * 0.30);
+    ctx.strokeStyle = 'rgba(120,138,160,0.35)';
+    ctx.beginPath();
+    ctx.moveTo(0, h * 0.70);
+    ctx.lineTo(w, h * 0.70);
+    ctx.stroke();
+  } else if (state.bg === 'grid3d') {
+    const sky = ctx.createLinearGradient(0, 0, 0, h * 0.56);
+    sky.addColorStop(0, '#121826');
+    sky.addColorStop(1, '#1f2b42');
+    ctx.fillStyle = sky;
+    ctx.fillRect(0, 0, w, h * 0.56);
+    const floor = ctx.createLinearGradient(0, h * 0.56, 0, h);
+    floor.addColorStop(0, '#171d2a');
+    floor.addColorStop(1, '#0d1119');
+    ctx.fillStyle = floor;
+    ctx.fillRect(0, h * 0.56, w, h * 0.44);
+
+    // Perspective stud grid
+    const horizonY = h * 0.56;
+    const vx = w * 0.5;
+    ctx.save();
+    ctx.strokeStyle = 'rgba(84, 130, 195, 0.25)';
+    ctx.lineWidth = 1;
+    for (let i = -8; i <= 8; i++) {
+      ctx.beginPath();
+      ctx.moveTo(vx + i * 24, horizonY);
+      ctx.lineTo(vx + i * 115, h);
+      ctx.stroke();
+    }
+    for (let r = 1; r <= 9; r++) {
+      const t = Math.pow(r / 9, 1.7);
+      const y = horizonY + t * (h - horizonY);
+      ctx.beginPath();
+      ctx.moveTo(0, y);
+      ctx.lineTo(w, y);
+      ctx.stroke();
+    }
+    // Origin cross on floor
+    const originY = h * 0.76;
+    ctx.strokeStyle = 'rgba(56, 189, 248, 0.55)';
+    ctx.beginPath();
+    ctx.moveTo(vx - 18, originY);
+    ctx.lineTo(vx + 18, originY);
+    ctx.moveTo(vx, originY - 8);
+    ctx.lineTo(vx, originY + 8);
+    ctx.stroke();
+    ctx.restore();
+
+    drawR15Silhouette(ctx, w * 0.20, originY, 32);
+  } else if (state.bg === 'sunset') {
+    const g = ctx.createLinearGradient(0, 0, 0, h);
+    g.addColorStop(0, '#2a1b45');
+    g.addColorStop(0.65, '#c95a3f');
+    g.addColorStop(1, '#3a2d34');
+    ctx.fillStyle = g;
+    ctx.fillRect(0, 0, w, h);
+  } else {
+    for (let y = 0; y < h; y += 24) {
+      for (let x = 0; x < w; x += 24) {
+        ctx.fillStyle = ((x / 24 + y / 24) % 2 === 0) ? '#252a36' : '#1b1f29';
+        ctx.fillRect(x, y, 24, 24);
+      }
+    }
+  }
+}
+
+function getProcessedFrame(take, img, cols, rows, fi, overlay, tintRgb, brightness) {
+  const cw = img.width / cols;
+  const ch = img.height / rows;
+  const sx = (fi % cols) * cw;
+  const sy = Math.floor(fi / cols) * ch;
+
+  const isPlainNormal =
+    overlay === 'normal' &&
+    tintRgb[0] >= 254 && tintRgb[1] >= 254 && tintRgb[2] >= 254 &&
+    Math.abs(brightness - 1.0) < 0.02;
+
+  if (isPlainNormal) {
+    return { source: img, sx, sy, sw: cw, sh: ch };
+  }
+
+  const key = `${take._folder}|${fi}|${overlay}|${Math.round(tintRgb[0])},${Math.round(tintRgb[1])},${Math.round(tintRgb[2])}|${brightness.toFixed(2)}`;
+  const cached = state.heatCache.get(key);
+  if (cached) {
+    // Refresh LRU order
+    state.heatCache.delete(key);
+    state.heatCache.set(key, cached);
+    return { source: cached, sx: 0, sy: 0, sw: cached.width, sh: cached.height };
+  }
+
+  const dw = Math.min(256, Math.max(128, Math.round(cw)));
+  const dh = Math.min(256, Math.max(128, Math.round(ch)));
+  const off = document.createElement('canvas');
+  off.width = dw;
+  off.height = dh;
+  const octx = off.getContext('2d', { willReadFrequently: true });
+  octx.drawImage(img, sx, sy, cw, ch, 0, 0, dw, dh);
+
+  const id = octx.getImageData(0, 0, dw, dh);
+  const d = id.data;
+
+  if (overlay === 'alpha') {
+    for (let i = 0; i < d.length; i += 4) {
+      const a = d[i + 3];
+      const v = a > 24 ? 245 : Math.min(40, Math.round(a / 3));
+      d[i] = v; d[i + 1] = v; d[i + 2] = v; d[i + 3] = 255;
+    }
+  } else if (overlay === 'heat') {
+    // Full 2-pass Chamfer 3-4 distance transform matching src/audit.rs (including anti-diagonals!)
+    const INF = 1000000;
+    const dist = new Int32Array(dw * dh);
+    for (let y = 0; y < dh; y++) {
+      for (let x = 0; x < dw; x++) {
+        const i = y * dw + x;
+        const a = d[i * 4 + 3];
+        if (a <= 24 || x === 0 || y === 0 || x + 1 === dw || y + 1 === dh) {
+          dist[i] = 0;
+        } else {
+          dist[i] = INF;
+        }
+      }
+    }
+    // Forward pass (left, up, up-left, up-right)
+    for (let y = 1; y < dh; y++) {
+      for (let x = 1; x < dw; x++) {
+        const i = y * dw + x;
+        let v = dist[i];
+        if (v === 0) continue;
+        if (dist[i - 1] + 3 < v) v = dist[i - 1] + 3;
+        if (dist[i - dw] + 3 < v) v = dist[i - dw] + 3;
+        if (dist[i - dw - 1] + 4 < v) v = dist[i - dw - 1] + 4;
+        if (x + 1 < dw && dist[i - dw + 1] + 4 < v) v = dist[i - dw + 1] + 4;
+        dist[i] = v;
+      }
+    }
+    // Backward pass (right, down, down-right, down-left)
+    for (let y = dh - 2; y >= 0; y--) {
+      for (let x = dw - 2; x >= 0; x--) {
+        const i = y * dw + x;
+        let v = dist[i];
+        if (v === 0) continue;
+        if (dist[i + 1] + 3 < v) v = dist[i + 1] + 3;
+        if (dist[i + dw] + 3 < v) v = dist[i + dw] + 3;
+        if (dist[i + dw + 1] + 4 < v) v = dist[i + dw + 1] + 4;
+        if (x > 0 && dist[i + dw - 1] + 4 < v) v = dist[i + dw - 1] + 4;
+        dist[i] = v;
+      }
+    }
+    const denom = Math.max(1, Math.max(dw, dh) * 3);
+    for (let i = 0; i < dw * dh; i++) {
+      const diam = dist[i] <= 0 || dist[i] >= INF ? 0 : (2 * dist[i]) / denom;
+      const o = i * 4;
+      if (diam <= 0) {
+        d[o] = 12; d[o + 1] = 16; d[o + 2] = 22; d[o + 3] = 0;
+      } else if (diam < 0.045) {
+        d[o] = 242; d[o + 1] = 74; d[o + 2] = 74; d[o + 3] = 255;
+      } else if (diam < 0.14) {
+        d[o] = 54; d[o + 1] = 198; d[o + 2] = 232; d[o + 3] = 255;
+      } else {
+        d[o] = 255; d[o + 1] = 200; d[o + 2] = 74; d[o + 3] = 255;
+      }
+    }
+  } else {
+    const tr = (tintRgb[0] / 255) * brightness;
+    const tg = (tintRgb[1] / 255) * brightness;
+    const tb = (tintRgb[2] / 255) * brightness;
+    for (let i = 0; i < d.length; i += 4) {
+      d[i] = Math.min(255, d[i] * tr);
+      d[i + 1] = Math.min(255, d[i + 1] * tg);
+      d[i + 2] = Math.min(255, d[i + 2] * tb);
+    }
+  }
+  octx.putImageData(id, 0, 0);
+
+  if (state.heatCache.size >= MAX_CACHE_ENTRIES) {
+    const firstKey = state.heatCache.keys().next().value;
+    if (firstKey !== undefined) state.heatCache.delete(firstKey);
+  }
+  state.heatCache.set(key, off);
+  return { source: off, sx: 0, sy: 0, sw: dw, sh: dh };
+}
+
+function drawRobloxParticle(ctx, frameObj, x, y, drawW, drawH, rotRad, alphaMul, lightEmission, brightness, bloomOn) {
+  if (alphaMul <= 0.002) return;
+  const le = Math.max(0, Math.min(1, lightEmission));
+
+  ctx.save();
+  ctx.translate(x, y);
+  if (Math.abs(rotRad) > 1e-4) ctx.rotate(rotRad);
+
+  // Exact continuous Roblox LightEmission blend:
+  // Pass 1 (source-over at alpha*(1-le)) + Pass 2 (lighter at alpha*le)
+  // produces dst*(1 - a*alpha*(1-le)) + src*a*alpha identically!
+  if (le < 0.999) {
+    ctx.globalCompositeOperation = 'source-over';
+    ctx.globalAlpha = alphaMul * (1 - le);
+    ctx.drawImage(frameObj.source, frameObj.sx, frameObj.sy, frameObj.sw, frameObj.sh, -drawW / 2, -drawH / 2, drawW, drawH);
+  }
+  if (le > 0.001) {
+    ctx.globalCompositeOperation = 'lighter';
+    ctx.globalAlpha = alphaMul * le;
+    ctx.drawImage(frameObj.source, frameObj.sx, frameObj.sy, frameObj.sw, frameObj.sh, -drawW / 2, -drawH / 2, drawW, drawH);
+  }
+
+  // Optional Roblox BloomEffect simulation when Brightness > 1
+  if (bloomOn && brightness > 1.05 && state.overlay === 'normal') {
+    const bloomAmt = Math.min(0.65, (brightness - 1.0) * 0.28 * (0.4 + 0.6 * le)) * alphaMul;
+    if (bloomAmt > 0.02) {
+      ctx.filter = 'blur(9px)';
+      ctx.globalCompositeOperation = 'lighter';
+      ctx.globalAlpha = bloomAmt;
+      ctx.drawImage(frameObj.source, frameObj.sx, frameObj.sy, frameObj.sw, frameObj.sh, -drawW / 2, -drawH / 2, drawW, drawH);
+      ctx.filter = 'none';
+    }
+  }
+  ctx.restore();
+}
+
+function getSquashFactors(squash) {
+  const s = Number(squash) || 0;
+  const sy = s >= 0 ? (1 + s) : (1 / (1 - s));
+  return { sx: 1 / sy, sy };
+}
+
+function spawnParticles(arr, count) {
+  const spd = Number($('rSpd').value);
+  const life = Number($('rLife').value);
+  const rotDeg = Number($('rRot').value);
+  const rotSpd = Number($('rRotSpd').value);
+  const startRand = $('rStartRand').checked;
+  const gA = state.takeA ? parseGrid(state.takeA.grid) : { count: 16 };
+  const originY = state.bg === 'grid3d' ? 640 * 0.66 : 320;
+
+  for (let i = 0; i < count; i++) {
+    const ang = Math.random() * Math.PI * 2;
+    const s = count === 1 ? (spd > 0 ? spd * 0.12 : 0) : (0.35 + Math.random() * 0.65) * spd;
+    arr.push({
+      x: 320,
+      y: originY,
+      vx: Math.cos(ang) * s,
+      vy: Math.sin(ang) * s,
+      age: 0,
+      life,
+      rot: ((rotDeg + (Math.random() - 0.5) * 18) * Math.PI) / 180,
+      rotSpd: (rotSpd * Math.PI) / 180,
+      startOffset: startRand ? Math.floor(Math.random() * gA.count) : 0,
+    });
+  }
+}
+
+function renderSlot(cv, take, img, particles, dt) {
+  const ctx = cv.getContext('2d');
+  const w = cv.width;
+  const h = cv.height;
+  drawBackground(ctx, w, h);
+  if (!take || !img) return;
+
+  const g = parseGrid(take.grid);
+  const mode = $('rMode').value;
+  const fps = Number($('rFps').value);
+  const szMul = Number($('rSize').value);
+  const sz0 = Number($('rSz0').value), sz1 = Number($('rSz1').value), sz2 = Number($('rSz2').value);
+  const tr0 = Number($('rTr0').value), tr1 = Number($('rTr1').value), tr2 = Number($('rTr2').value);
+  const sq = getSquashFactors($('rSquash').value);
+  const le = Number($('rLE').value);
+  const li = Number($('rLI').value);
+  const brRaw = Number($('rBr').value);
+  // Subtle ambient lighting hint from LightInfluence on dark arenas
+  const ambientFactor = state.bg === 'dark' ? (1 - li * (1 - le) * 0.35) : 1.0;
+  const br = brRaw * ambientFactor;
+  const bloomOn = $('chkBloom').checked;
+  const drag = Number($('rDrag').value);
+  const accY = Number($('rAccY').value);
+  const orient = $('rOrient').value;
+  const c1 = hexToRgb($('tint1').value);
+  const c2 = hexToRgb($('tint2').value);
+
+  if (state.overlay === 'onion') {
+    const tints = ['#26c7ff', '#38f5ad', '#ffe040', '#ff7338', '#ea3dd1'];
+    [0.12, 0.30, 0.50, 0.70, 0.88].forEach((frac, idx) => {
+      const fi = Math.min(g.count - 1, Math.round(frac * (g.count - 1)));
+      const frameObj = getProcessedFrame(take, img, g.cols, g.rows, fi, 'normal', hexToRgb(tints[idx]), 1.3);
+      ctx.save();
+      ctx.globalCompositeOperation = 'lighter';
+      ctx.globalAlpha = 0.55;
+      ctx.drawImage(frameObj.source, frameObj.sx, frameObj.sy, frameObj.sw, frameObj.sh, 0, 0, w, h);
+      ctx.restore();
+    });
+    return;
+  }
+
+  if (state.simMode === 'flipbook') {
+    // Synchronized across differing A/B grid sizes via normalized time state.normT / state.elapsed!
+    const fi = state.playing
+      ? computeFrameIndex(mode, g.count, state.normT, state.elapsed, fps, 0)
+      : Math.min(g.count - 1, Math.round(state.normT * Math.max(0, g.count - 1)));
+    const t = g.count > 1 ? fi / (g.count - 1) : 0;
+    const tint = lerpColor(c1, c2, t);
+    const frameObj = getProcessedFrame(take, img, g.cols, g.rows, fi, state.overlay, tint, br);
+
+    const curveSz = evalThreePointCurve(sz0, sz1, sz2, t);
+    const curveTr = evalThreePointCurve(tr0, tr1, tr2, t, 0.5);
+    // Inspector fits the sprite to the canvas: the Size curve keeps its relative growth, not its stud value.
+    const peakSz = Math.max(sz0, sz1, sz2, 0.01);
+    const baseSz = Math.min(w, h) * 0.9 * szMul * (curveSz / peakSz);
+    const aspect = frameObj.sh / Math.max(1, frameObj.sw);
+    const drawW = baseSz * sq.sx;
+    const drawH = baseSz * aspect * sq.sy * (orient === 'VelocityPerpendicular' ? 0.68 : 1.0);
+    const cy = state.bg === 'grid3d' ? h * 0.66 : h * 0.5;
+    const rotRad = (Number($('rRot').value) * Math.PI) / 180 + (Number($('rRotSpd').value) * Math.PI / 180) * state.elapsed;
+
+    drawRobloxParticle(
+      ctx,
+      frameObj,
+      w * 0.5,
+      cy,
+      drawW,
+      drawH,
+      rotRad,
+      1 - curveTr,
+      state.overlay === 'normal' ? le : 0,
+      brRaw,
+      bloomOn
+    );
+  } else {
+    for (let i = particles.length - 1; i >= 0; i--) {
+      const p = particles[i];
+      if (state.playing) {
+        p.age += dt * state.speed;
+        if (p.age >= p.life) {
+          particles.splice(i, 1);
+          continue;
+        }
+        const dFactor = Math.exp(-drag * dt * state.speed);
+        p.vx *= dFactor;
+        p.vy = p.vy * dFactor + accY * dt * state.speed;
+        p.x += p.vx * dt * state.speed;
+        p.y += p.vy * dt * state.speed;
+        p.rot += p.rotSpd * dt * state.speed;
+      }
+
+      const t = Math.max(0, Math.min(1, p.age / Math.max(0.01, p.life)));
+      const fi = computeFrameIndex(mode, g.count, t, p.age, fps, p.startOffset);
+      const tint = lerpColor(c1, c2, t);
+      const frameObj = getProcessedFrame(take, img, g.cols, g.rows, fi, state.overlay, tint, br);
+
+      const curveSz = evalThreePointCurve(sz0, sz1, sz2, t);
+      const curveTr = evalThreePointCurve(tr0, tr1, tr2, t, 0.5);
+      const baseSz = 260 * szMul * curveSz;
+      const drawW = baseSz * sq.sx;
+      const drawH = baseSz * sq.sy * (orient === 'VelocityPerpendicular' ? 0.7 : 1.0);
+      let rotRad = p.rot;
+      if (orient === 'VelocityParallel' && (p.vx * p.vx + p.vy * p.vy) > 1) {
+        rotRad = Math.atan2(p.vy, p.vx) + Math.PI * 0.5;
+      }
+
+      drawRobloxParticle(
+        ctx,
+        frameObj,
+        p.x,
+        p.y,
+        drawW,
+        drawH,
+        rotRad,
+        1 - curveTr,
+        state.overlay === 'normal' ? le : 0,
+        brRaw,
+        bloomOn
+      );
+    }
+  }
+}
+
+let lastT = performance.now();
+function tick(now) {
+  const dt = Math.min(0.05, (now - lastT) / 1000);
+  lastT = now;
+  const life = Math.max(0.05, Number($('rLife').value));
+  const rate = Number($('rRate').value);
+  const mode = $('rMode').value;
+  const fps = Number($('rFps').value);
+
+  if (state.viewMode === 'live') {
+    if (state.playing && state.takeA) {
+      const gA = parseGrid(state.takeA.grid);
+      state.elapsed += dt * state.speed;
+      if (mode === 'oneshot') {
+        state.elapsed = state.elapsed % life;
+        state.normT = state.elapsed / life;
+      } else {
+        const cycleDur = mode === 'pingpong'
+          ? Math.max(0.1, (2 * gA.count - 2) / Math.max(1, fps))
+          : Math.max(0.1, gA.count / Math.max(1, fps));
+        state.normT = (state.elapsed % cycleDur) / cycleDur;
+      }
+      state.frameIdx = computeFrameIndex(mode, gA.count, state.normT, state.elapsed, fps, 0);
+      $('scrub').value = String(state.frameIdx);
+      $('lblFrame').textContent = `${String(state.frameIdx).padStart(2, '0')} / ${String(Math.max(0, gA.count - 1)).padStart(2, '0')} (t=${state.normT.toFixed(2)})`;
+
+      if (state.simMode === 'emitter' && rate > 0) {
+        state.emitAcc += dt * rate * state.speed;
+        if (state.emitAcc >= 1) {
+          const n = Math.floor(state.emitAcc);
+          state.emitAcc -= n;
+          spawnParticles(state.particlesA, n);
+          if (state.ab) spawnParticles(state.particlesB, n);
+        }
+      }
+    }
+    renderSlot($('cvA'), state.takeA, state.imgA, state.particlesA, dt);
+    if (state.ab) renderSlot($('cvB'), state.takeB, state.imgB, state.particlesB, dt);
+  }
+  requestAnimationFrame(tick);
+}
+
+const VIEW_FILES = {
+  sheet: 'contact_sheet.png',
+  board: 'preview_board.png',
+  daylight: 'preview_daylight.png',
+  gif: 'preview.gif',
+};
+
+function updateDiagnosticImg() {
+  const img = $('imgView');
+  const fb = $('imgFallback');
+  if (!state.takeA) {
+    img.style.display = 'none';
+    fb.textContent = 'Select a take on the left to inspect.';
+    fb.classList.add('show');
+    return;
+  }
+  const fname = VIEW_FILES[state.viewMode] || 'contact_sheet.png';
+  fb.classList.remove('show');
+  img.style.display = 'block';
+  img.onload = () => {
+    fb.classList.remove('show');
+    img.style.display = 'block';
+  };
+  img.onerror = () => {
+    img.style.display = 'none';
+    fb.textContent = '';
+    const h = document.createElement('strong');
+    h.style.color = 'var(--warn)';
+    h.textContent = `${fname} is not available for "${state.takeA.name}"`;
+    const p = document.createElement('div');
+    p.textContent = state.viewMode === 'board'
+      ? 'Legacy V1/V2 takes were rendered before AI Vision Board existed. Switch to Live Sandbox or Contact Sheet, or Re-Render on GPU.'
+      : 'This artifact was not generated for the selected take.';
+    const btn = document.createElement('button');
+    btn.className = 'primary';
+    btn.textContent = 'Switch to Live Sandbox';
+    btn.addEventListener('click', () => setViewMode('live'));
+    fb.appendChild(h);
+    fb.appendChild(p);
+    fb.appendChild(btn);
+    fb.classList.add('show');
+  };
+  img.src = fileUrl(state.takeA, fname);
+}
+
+function setViewMode(m) {
+  state.viewMode = m;
+  const map = { live: 'modeLive', sheet: 'modeSheet', board: 'modeBoard', daylight: 'modeDaylight', gif: 'modeGif' };
+  Object.values(map).forEach((id) => $(id).classList.remove('active'));
+  if (map[m]) $(map[m]).classList.add('active');
+  $('stageWrap').style.display = m === 'live' ? 'grid' : 'none';
+  $('imgWrap').classList.toggle('show', m !== 'live');
+  if (m !== 'live') updateDiagnosticImg();
+}
+
+function setRightTab(tab) {
+  const map = { emitter: ['tabEmitter', 'paneEmitter'], audit: ['tabAudit', 'paneAudit'], tweak: ['tabTweak', 'paneTweak'] };
+  Object.values(map).forEach(([b, p]) => { $(b).classList.remove('active'); $(p).classList.remove('active'); });
+  if (map[tab]) { $(map[tab][0]).classList.add('active'); $(map[tab][1]).classList.add('active'); }
+}
+
+function stepFrame(delta) {
+  if (!state.takeA) return;
+  const g = parseGrid(state.takeA.grid);
+  state.playing = false;
+  $('btnPlay').textContent = 'Play';
+  state.frameIdx = ((state.frameIdx + delta) % g.count + g.count) % g.count;
+  state.normT = g.count > 1 ? state.frameIdx / (g.count - 1) : 0;
+  $('scrub').value = String(state.frameIdx);
+  $('lblFrame').textContent = `${String(state.frameIdx).padStart(2, '0')} / ${String(Math.max(0, g.count - 1)).padStart(2, '0')} (t=${state.normT.toFixed(2)})`;
+}
+
+function applyQuickTweaksToJson() {
+  const txt = $('recipeJson').value.trim();
+  if (!txt) throw new Error('No recipe JSON loaded. Select a take first.');
+  const rec = JSON.parse(txt);
+  rec.seed = Number($('twSeed').value) || 0;
+  rec.fps = Math.min(30, Math.max(1, Number($('twFps').value) || 30));
+  rec.style = $('twStyle').value;
+  rec.blend = $('twBlend').value;
+  rec.color_mode = $('twColorMode').value;
+  rec.playback = $('twPlayback').value;
+  rec.post = rec.post || {};
+  rec.post.bloom_strength = Number($('twBloom').value);
+  rec.post.exposure = Number($('twExp').value);
+  rec.post.auto_frame = $('twAutoFrame').checked;
+  rec.post.trim_empty_frames = $('twTrim').checked;
+  if (Array.isArray(rec.palette) && rec.palette.length >= 2) {
+    rec.palette[Math.floor(rec.palette.length / 2)].color = hexToRgbFloat($('twPal1').value);
+    rec.palette[rec.palette.length - 1].color = hexToRgbFloat($('twPal2').value);
+  }
+  $('recipeJson').value = JSON.stringify(rec, null, 2);
+  return rec;
+}
+
+function setBusy(busy, statusText = '') {
+  state.busy = busy;
+  $('btnGpuRender').disabled = busy;
+  $('btnGpuRefine').disabled = busy;
+  if (busy) {
+    const b = $('tweakBanner');
+    b.className = 'banner show info';
+    b.textContent = '';
+    const sp = document.createElement('span');
+    sp.className = 'spinner';
+    const tx = document.createElement('span');
+    tx.textContent = statusText;
+    b.appendChild(sp);
+    b.appendChild(tx);
+  }
+}
+
+async function runGpuRender() {
+  if (state.busy) return;
+  let rec;
+  try {
+    rec = JSON.parse($('recipeJson').value);
+  } catch (e) {
+    setBanner('tweakBanner', `Invalid recipe JSON: ${e.message}`, 'error');
+    return;
+  }
+  setBusy(true, 'Rendering on GPU...');
+  try {
+    const data = await fetchJsonChecked('/api/render', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ recipe: rec, out_name: null }),
+    });
+    const folder = data.folder || (data.manifest && data.manifest._folder) || null;
+    const ms = typeof data.total_ms === 'number' ? ` in ${Math.round(data.total_ms)}ms` : '';
+    setBanner('tweakBanner', `Rendered${ms} (score ${data.audit?.score ?? data.manifest?.audit_score ?? '?'}/100)`, 'info');
+    toast(`GPU render complete${ms}!`);
+    await loadTakes(folder, false);
+  } catch (err) {
+    setBanner('tweakBanner', `Render failed: ${err.message}`, 'error');
+    toast(`Render error: ${err.message}`, true);
+  } finally {
+    setBusy(false);
+  }
+}
+
+async function runGpuRefine() {
+  if (state.busy) return;
+  let rec;
+  try {
+    rec = JSON.parse($('recipeJson').value);
+  } catch (e) {
+    setBanner('tweakBanner', `Invalid recipe JSON: ${e.message}`, 'error');
+    return;
+  }
+  const rounds = Math.max(1, Math.min(5, Number($('twRounds').value) || 3));
+  const target_score = Math.max(60, Math.min(100, Number($('twTarget').value) || 92));
+  setBusy(true, `Running Auto-Refine (up to ${rounds} rounds, target ${target_score})...`);
+  try {
+    const data = await fetchJsonChecked('/api/refine', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ recipe: rec, rounds, target_score }),
+    });
+    const folder = data.folder || (data.manifest && data.manifest._folder) || null;
+    const rep = data.report || {};
+    setBanner(
+      'tweakBanner',
+      `Auto-Refine: ${rep.initial_score ?? '?'} -> ${rep.best_score ?? '?'} (best round ${rep.best_round ?? '?'})`,
+      'info'
+    );
+    toast(`Auto-Refine complete: ${rep.best_score ?? '?'}/100`);
+    await loadTakes(folder, false);
+  } catch (err) {
+    setBanner('tweakBanner', `Auto-Refine failed: ${err.message}`, 'error');
+    toast(`Refine error: ${err.message}`, true);
+  } finally {
+    setBusy(false);
+  }
+}
+
+async function copyTunedLuau() {
+  if (!state.takeA) {
+    toast('Select a take first', true);
+    return;
+  }
+  const g = parseGrid(state.takeA.grid);
+  let lay = 'Custom';
+  let customLines = `emitter.FlipbookSizeX = ${g.cols}\nemitter.FlipbookSizeY = ${g.rows}\n`;
+  if (g.cols === 1 && g.rows === 1) {
+    lay = 'None';
+    customLines = '';
+  } else if (g.cols === 2 && g.rows === 2) {
+    lay = 'Grid2x2';
+    customLines = '';
+  } else if (g.cols === 4 && g.rows === 4) {
+    lay = 'Grid4x4';
+    customLines = '';
+  } else if (g.cols === 8 && g.rows === 8) {
+    lay = 'Grid8x8';
+    customLines = '';
+  }
+
+  const mode = $('rMode').value;
+  const modeEnum = mode === 'loop' ? 'Loop' : mode === 'pingpong' ? 'PingPong' : 'OneShot';
+  const fps = Math.min(30, Math.max(1, Number($('rFps').value)));
+  const orient = $('rOrient').value;
+  const rawSpd = +(Number($('rSpd').value) / 45).toFixed(3);
+  const needsNonZeroSpd = orient === 'VelocityPerpendicular' || orient === 'VelocityParallel';
+  const spd = needsNonZeroSpd ? Math.max(0.01, rawSpd) : rawSpd;
+
+  const szMul = Number($('rSize').value) * 3.2;
+  const sz0 = (Number($('rSz0').value) * szMul).toFixed(3);
+  const sz1 = (Number($('rSz1').value) * szMul).toFixed(3);
+  const sz2 = (Number($('rSz2').value) * szMul).toFixed(3);
+
+  const tr0 = Number($('rTr0').value).toFixed(3);
+  const tr1 = Number($('rTr1').value).toFixed(3);
+  const tr2 = Number($('rTr2').value).toFixed(3);
+  const sq = Number($('rSquash').value).toFixed(3);
+  const c1 = hexToRgb($('tint1').value);
+  const c2 = hexToRgb($('tint2').value);
+  const rot = Number($('rRot').value);
+  const rotSpd = Number($('rRotSpd').value);
+  const accY = +(Number($('rAccY').value) / 10).toFixed(2);
+
+  const luau = `-- Tuned in vfxengine V4 Sandbox (${state.takeA.name})
+local emitter = Instance.new("ParticleEmitter")
+emitter.Texture = "rbxassetid://REPLACE_WITH_UPLOADED_ID"
+emitter.FlipbookLayout = Enum.ParticleFlipbookLayout.${lay}
+${customLines}emitter.FlipbookMode = Enum.ParticleFlipbookMode.${modeEnum}
+emitter.FlipbookFramerate = NumberRange.new(${fps}, ${fps})
+emitter.FlipbookStartRandom = ${$('rStartRand').checked ? 'true' : 'false'}
+emitter.Orientation = Enum.ParticleOrientation.${orient}
+emitter.LightEmission = ${Number($('rLE').value).toFixed(3)}
+emitter.LightInfluence = ${Number($('rLI').value).toFixed(3)}
+emitter.Brightness = ${Number($('rBr').value).toFixed(3)}
+emitter.Lifetime = NumberRange.new(${Number($('rLife').value).toFixed(3)}, ${Number($('rLife').value).toFixed(3)})
+emitter.Rate = ${$('rRate').value}
+emitter.Speed = NumberRange.new(${spd}, ${spd})
+emitter.Drag = ${Number($('rDrag').value).toFixed(3)}
+emitter.Rotation = NumberRange.new(${rot}, ${rot})
+emitter.RotSpeed = NumberRange.new(${rotSpd}, ${rotSpd})
+emitter.Acceleration = Vector3.new(0, ${accY}, 0)
+emitter.ZOffset = ${Number($('rZOff').value).toFixed(2)}
+emitter.Size = NumberSequence.new({
+\tNumberSequenceKeypoint.new(0.000, ${sz0}),
+\tNumberSequenceKeypoint.new(0.350, ${sz1}),
+\tNumberSequenceKeypoint.new(1.000, ${sz2})
+})
+emitter.Transparency = NumberSequence.new({
+\tNumberSequenceKeypoint.new(0.000, ${tr0}),
+\tNumberSequenceKeypoint.new(0.500, ${tr1}),
+\tNumberSequenceKeypoint.new(1.000, ${tr2})
+})
+emitter.Squash = NumberSequence.new(${sq})
+emitter.Color = ColorSequence.new(Color3.fromRGB(${c1.join(', ')}), Color3.fromRGB(${c2.join(', ')}))
+emitter.Parent = workspace.Terrain
+emitter:Emit(1)`;
+
+  try {
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      await navigator.clipboard.writeText(luau);
+    } else {
+      throw new Error('Clipboard API unavailable');
+    }
+    toast('Copied tuned Roblox Luau!');
+  } catch (_) {
+    try {
+      const ta = document.createElement('textarea');
+      ta.value = luau;
+      ta.style.position = 'fixed';
+      ta.style.opacity = '0';
+      document.body.appendChild(ta);
+      ta.select();
+      const ok = document.execCommand('copy');
+      document.body.removeChild(ta);
+      if (ok) toast('Copied tuned Roblox Luau!');
+      else toast('Clipboard blocked by browser permissions', true);
+    } catch (err) {
+      toast(`Copy failed: ${err.message}`, true);
+    }
+  }
+}
+
+// Wire events
+$('modeLive').onclick = () => setViewMode('live');
+$('modeSheet').onclick = () => setViewMode('sheet');
+$('modeBoard').onclick = () => setViewMode('board');
+$('modeDaylight').onclick = () => setViewMode('daylight');
+$('modeGif').onclick = () => setViewMode('gif');
+
+$('tabEmitter').onclick = () => setRightTab('emitter');
+$('tabAudit').onclick = () => setRightTab('audit');
+$('tabTweak').onclick = () => setRightTab('tweak');
+
+$('simFlipbook').onclick = () => {
+  state.simMode = 'flipbook';
+  $('simFlipbook').classList.add('active');
+  $('simEmitter').classList.remove('active');
+};
+$('simEmitter').onclick = () => {
+  state.simMode = 'emitter';
+  $('simEmitter').classList.add('active');
+  $('simFlipbook').classList.remove('active');
+  spawnParticles(state.particlesA, 1);
+};
+$('btnEmit').onclick = () => {
+  state.simMode = 'emitter';
+  $('simEmitter').classList.add('active');
+  $('simFlipbook').classList.remove('active');
+  spawnParticles(state.particlesA, 1);
+  if (state.ab) spawnParticles(state.particlesB, 1);
+};
+$('btnBurst').onclick = () => {
+  state.simMode = 'emitter';
+  $('simEmitter').classList.add('active');
+  $('simFlipbook').classList.remove('active');
+  spawnParticles(state.particlesA, 5);
+  if (state.ab) spawnParticles(state.particlesB, 5);
+};
+$('btnPlay').onclick = () => {
+  state.playing = !state.playing;
+  $('btnPlay').textContent = state.playing ? 'Pause' : 'Play';
+};
+$('btnAb').onclick = () => {
+  state.ab = !state.ab;
+  $('btnAb').textContent = `A/B Split: ${state.ab ? 'ON' : 'OFF'}`;
+  $('btnAb').classList.toggle('active', state.ab);
+  $('stageWrap').classList.toggle('ab', state.ab);
+  $('boxB').style.display = state.ab ? 'flex' : 'none';
+  updateAbDeltas();
+};
+$('selB').onchange = (e) => selectB(e.target.value);
+$('bgSel').onchange = (e) => { state.bg = e.target.value; };
+$('speedSel').onchange = (e) => { state.speed = Number(e.target.value); };
+$('takeFilter').oninput = (e) => { state.filter = e.target.value; renderTakeList(); };
+
+$('scrub').oninput = (e) => {
+  if (!state.takeA) return;
+  const g = parseGrid(state.takeA.grid);
+  state.playing = false;
+  $('btnPlay').textContent = 'Play';
+  state.frameIdx = Number(e.target.value);
+  state.normT = g.count > 1 ? state.frameIdx / (g.count - 1) : 0;
+  $('lblFrame').textContent = `${String(state.frameIdx).padStart(2, '0')} / ${String(Math.max(0, g.count - 1)).padStart(2, '0')} (t=${state.normT.toFixed(2)})`;
+};
+
+$('btnRefresh').onclick = () => loadTakes(null, false);
+$('btnAutoRefresh').onclick = () => {
+  if (state.autoRefreshTimer) {
+    clearInterval(state.autoRefreshTimer);
+    state.autoRefreshTimer = null;
+    $('btnAutoRefresh').textContent = 'Auto-Refresh: OFF';
+    $('btnAutoRefresh').classList.remove('active');
+  } else {
+    state.autoRefreshTimer = setInterval(() => loadTakes(null, true), 2500);
+    $('btnAutoRefresh').textContent = 'Auto-Refresh: ON';
+    $('btnAutoRefresh').classList.add('active');
+  }
+};
+$('btnResetTint').onclick = () => { $('tint1').value = '#ffffff'; $('tint2').value = '#ffffff'; };
+$('btnResetEmitter').onclick = () => {
+  if (state.takeA) hydrateEmitterFromRecipe(state.takeA, state.recipeA);
+};
+$('btnCopyLuau').onclick = copyTunedLuau;
+
+[['ovNormal', 'normal'], ['ovOnion', 'onion'], ['ovAlpha', 'alpha'], ['ovHeat', 'heat']].forEach(([id, m]) => {
+  $(id).onclick = () => {
+    state.overlay = m;
+    ['ovNormal', 'ovOnion', 'ovAlpha', 'ovHeat'].forEach((x) => $(x).classList.remove('active'));
+    $(id).classList.add('active');
+  };
+});
+
+[
+  ['rFps', 'vFps', ' fps', 0],
+  ['rLife', 'vLife', 's', 2],
+  ['rLE', 'vLE', '', 2],
+  ['rLI', 'vLI', '', 2],
+  ['rBr', 'vBr', '', 2],
+  ['rSize', 'vSize', 'x', 2],
+  ['rSz0', 'vSz0', '', 2],
+  ['rSz1', 'vSz1', '', 2],
+  ['rSz2', 'vSz2', '', 2],
+  ['rTr0', 'vTr0', '', 2],
+  ['rTr1', 'vTr1', '', 2],
+  ['rTr2', 'vTr2', '', 2],
+  ['rSquash', 'vSquash', '', 2],
+  ['rRate', 'vRate', '/s', 0],
+  ['rSpd', 'vSpd', '', 0],
+  ['rDrag', 'vDrag', '', 1],
+  ['rAccY', 'vAccY', '', 0],
+  ['rRot', 'vRot', '', 0],
+  ['rRotSpd', 'vRotSpd', '', 0],
+  ['rZOff', 'vZOff', '', 1],
+  ['twBloom', 'vTwBloom', '', 2],
+  ['twExp', 'vTwExp', '', 2],
+].forEach(([r, v, u, d]) => {
+  $(r).oninput = (e) => {
+    const val = Number(e.target.value);
+    $(v).textContent = (d === 0 ? Math.round(val) : val.toFixed(d)) + u;
+  };
+});
+
+$('btnRandSeed').onclick = () => {
+  $('twSeed').value = String(Math.floor(Math.random() * 99999));
+  try { applyQuickTweaksToJson(); } catch (_) {}
+};
+['twSeed', 'twFps', 'twStyle', 'twBlend', 'twColorMode', 'twPlayback', 'twBloom', 'twExp', 'twAutoFrame', 'twTrim', 'twPal1', 'twPal2'].forEach((id) => {
+  $(id).addEventListener('change', () => {
+    try { applyQuickTweaksToJson(); } catch (_) {}
+  });
+});
+$('btnApplyQuick').onclick = () => {
+  try {
+    applyQuickTweaksToJson();
+    toast('Applied quick tweaks to recipe JSON');
+  } catch (e) {
+    setBanner('tweakBanner', e.message, 'error');
+  }
+};
+$('btnReloadRecipe').onclick = () => {
+  hydrateTweakFromRecipe(state.recipeA);
+  toast('Reloaded original recipe.json');
+};
+$('btnGpuRender').onclick = runGpuRender;
+$('btnGpuRefine').onclick = runGpuRefine;
+
+// Keyboard shortcuts (ignored while typing in form controls)
+window.addEventListener('keydown', (e) => {
+  const tag = (e.target && e.target.tagName) || '';
+  if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
+  if (e.metaKey || e.ctrlKey || e.altKey) return;
+
+  if (e.code === 'Space') {
+    e.preventDefault();
+    $('btnPlay').click();
+  } else if (e.key === 'ArrowLeft') {
+    e.preventDefault();
+    stepFrame(-1);
+  } else if (e.key === 'ArrowRight') {
+    e.preventDefault();
+    stepFrame(1);
+  } else if (e.key === '1') {
+    setViewMode('live');
+  } else if (e.key === '2') {
+    setViewMode('sheet');
+  } else if (e.key === '3') {
+    setViewMode('board');
+  } else if (e.key === '4') {
+    setViewMode('daylight');
+  } else if (e.key === '5') {
+    setViewMode('gif');
+  } else if (e.key === 'e' || e.key === 'E') {
+    $('btnEmit').click();
+  } else if (e.key === 'b' || e.key === 'B') {
+    $('btnBurst').click();
+  } else if (e.key === 'a' || e.key === 'A') {
+    $('btnAb').click();
+  }
+});
+
+loadTakes();
+requestAnimationFrame(tick);
+</script>
+</body>
+</html>

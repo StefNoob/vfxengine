@@ -1,0 +1,59 @@
+{
+  "name": "fluid_burst_ink",
+  "seed": 17,
+  "grid": "8x8",
+  "atlas_size": 1024,
+  "fps": 30,
+  "playback": "oneshot",
+  "blend": "premultiplied_fire",
+  "palette": [
+    { "pos": 0.0, "color": [0.04, 0.04, 0.08] },
+    { "pos": 0.28, "color": [0.16, 0.12, 0.28] },
+    { "pos": 0.60, "color": [0.76, 0.52, 0.18] },
+    { "pos": 0.84, "color": [1.0, 0.80, 0.34] },
+    { "pos": 1.0, "color": [1.0, 0.97, 0.86] }
+  ],
+  "engine": {
+    "type": "fluid2d",
+    "sim_size": 256,
+    "substeps_per_frame": 4,
+    "pressure_iters": 24,
+    "warmup_steps": 2,
+    "dissipation_density": 0.988,
+    "dissipation_velocity": 0.992,
+    "dissipation_temp": 0.972,
+    "vorticity": 9.5,
+    "buoyancy": 0.9,
+    "curl_strength": 2.2,
+    "curl_scale": 3.8,
+    "optical_density": 2.8,
+    "emission_strength": 2.4,
+    "use_blackbody": false,
+    "emitter_preset": "multi_splat",
+    "fade_out_start": 0.70,
+    "smoke_shading": true
+  },
+  "post": {
+    "bloom_strength": 0.42,
+    "bloom_threshold": 0.65,
+    "bloom_radius": 6,
+    "exposure": 1.35,
+    "tonemap": "aces",
+    "border_margin": 0.07,
+    "alpha_bleed_px": 16
+  },
+  "roblox": {
+    "light_emission": 0.3,
+    "light_influence": 0.2,
+    "brightness": 1.6,
+    "lifetime": [0.85, 1.3],
+    "size_curve": [[0.0, 1.2], [0.25, 2.8], [1.0, 4.0]],
+    "drag": 2.0,
+    "speed": [0.5, 2.0],
+    "spread_angle": [18.0, 18.0],
+    "rotation": [0.0, 360.0],
+    "rot_speed": [-18.0, 18.0],
+    "ability_core_flash": false,
+    "ability_point_light": true
+  }
+}

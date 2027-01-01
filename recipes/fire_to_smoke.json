@@ -1,0 +1,58 @@
+{
+  "name": "fire_to_smoke",
+  "seed": 42,
+  "grid": "8x8",
+  "atlas_size": 1024,
+  "fps": 30,
+  "playback": "oneshot",
+  "blend": "premultiplied_fire",
+  "palette": [
+    { "pos": 0.0, "color": [0.06, 0.05, 0.06] },
+    { "pos": 0.28, "color": [0.22, 0.14, 0.12] },
+    { "pos": 0.50, "color": [0.85, 0.22, 0.04] },
+    { "pos": 0.75, "color": [1.0, 0.58, 0.10] },
+    { "pos": 1.0, "color": [1.0, 0.96, 0.80] }
+  ],
+  "engine": {
+    "type": "volumetric3d",
+    "archetype": "fire_to_smoke",
+    "ray_steps": 56,
+    "shadow_steps": 6,
+    "density_scale": 3.1,
+    "emission_strength": 3.2,
+    "heat_decay": 1.45,
+    "expansion": 0.95,
+    "rise_speed": 0.48,
+    "turbulence_amp": 0.62,
+    "turbulence_freq": 2.5,
+    "warp_strength": 0.42,
+    "erosion_softness": 0.30,
+    "light_dir": [0.55, 0.72, 0.42],
+    "ssaa": 2,
+    "use_blackbody": true
+  },
+  "post": {
+    "bloom_strength": 0.55,
+    "bloom_threshold": 0.68,
+    "bloom_radius": 6,
+    "exposure": 1.25,
+    "tonemap": "aces",
+    "border_margin": 0.06,
+    "alpha_bleed_px": 16
+  },
+  "roblox": {
+    "light_emission": 0.35,
+    "light_influence": 0.15,
+    "brightness": 1.9,
+    "lifetime": [0.75, 1.15],
+    "size_curve": [[0.0, 0.9], [0.2, 2.4], [1.0, 3.6]],
+    "drag": 2.5,
+    "spread_angle": [15.0, 15.0],
+    "speed": [1.0, 3.5],
+    "acceleration": [0.0, 4.0, 0.0],
+    "rotation": [0.0, 360.0],
+    "rot_speed": [-20.0, 20.0],
+    "ability_core_flash": true,
+    "ability_point_light": true
+  }
+}
