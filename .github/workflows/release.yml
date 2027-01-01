@@ -187,7 +187,6 @@ jobs:
       - uses: actions/setup-node@v7
         with:
           node-version: "24"
-          registry-url: https://registry.npmjs.org
 
       - name: Verify tag and package version match
         run: node scripts/verify-version.cjs "$TAG"
@@ -200,4 +199,7 @@ jobs:
             exit 0
           fi
           npm install -g npm@latest
+          if [ -n "$NPM_TOKEN" ]; then
+            echo "//registry.npmjs.org/:_authToken=$NPM_TOKEN" > .npmrc
+          fi
           npm publish --access public --provenance
