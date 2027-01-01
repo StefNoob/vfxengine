@@ -53,6 +53,14 @@ pnpm dlx vfxengine doctor
 ```
 The `npm` package is a tiny open-source wrapper: it downloads the matching prebuilt binary from GitHub Releases (pinned to the exact package version), verifies `SHA256SUMS`, and caches it in `vendor/`. If `postinstall` is skipped (`--ignore-scripts`, pnpm policy), the binary is fetched automatically on first `vfxengine` run. Set `VFXENGINE_SKIP_INSTALL=1` to opt out completely.
 
+### Run via npx straight from GitHub (works even without npm registry publish)
+```bash
+npx -y github:StefNoob/vfxengine preview --open
+npx -y github:StefNoob/vfxengine quick campfire_loop
+```
+And as an MCP server before npm registry publication:
+`{"command": "npx", "args": ["-y", "github:StefNoob/vfxengine", "mcp"]}`.
+
 ### Build from source (Rust 1.87+)
 ```bash
 cargo install --git https://github.com/StefNoob/vfxengine --locked
