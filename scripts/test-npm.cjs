@@ -12,6 +12,7 @@ const {
 
 test("resolveTarget covers all supported desktop targets", () => {
   assert.equal(resolveTarget("win32", "x64").triple, "x86_64-pc-windows-msvc");
+  assert.equal(resolveTarget("win32", "arm64").triple, "aarch64-pc-windows-msvc");
   assert.equal(resolveTarget("darwin", "arm64").triple, "aarch64-apple-darwin");
   assert.equal(resolveTarget("darwin", "x64").triple, "x86_64-apple-darwin");
   assert.equal(resolveTarget("linux", "x64").triple, "x86_64-unknown-linux-gnu");

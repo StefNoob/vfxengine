@@ -38,12 +38,12 @@ function Get-HttpFile($Url, $OutFile) {
 $archRaw = $env:PROCESSOR_ARCHITEW6432
 if (-not $archRaw) { $archRaw = $env:PROCESSOR_ARCHITECTURE }
 if ($archRaw -eq "ARM64") {
-    $triple = "x86_64-pc-windows-msvc"
-    Write-Info "Windows ARM64 detected: installing x64 build (runs via built-in emulation)."
+    $triple = "aarch64-pc-windows-msvc"
+    Write-Info "Windows ARM64 detected: installing native ARM64 build."
 } elseif ($archRaw -eq "AMD64") {
     $triple = "x86_64-pc-windows-msvc"
 } else {
-    throw "Unsupported Windows architecture '$archRaw'. Prebuilt binaries support x64 (and ARM64 via emulation)."
+    throw "Unsupported Windows architecture '$archRaw'. Prebuilt binaries support x64 and ARM64."
 }
 
 if ([string]::IsNullOrWhiteSpace($Version)) {

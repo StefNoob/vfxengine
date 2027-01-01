@@ -11,6 +11,8 @@ import crypto from "node:crypto";
 import { spawn, execFileSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
 import assert from "node:assert/strict";
+import npmInstaller from "./npm-install.cjs";
+const { resolveTarget } = npmInstaller;
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const exeName = process.platform === "win32" ? "vfxengine.exe" : "vfxengine";
@@ -23,14 +25,7 @@ const distDir = path.join(tmpRoot, "dist");
 fs.mkdirSync(distDir, { recursive: true });
 
 const pkg = JSON.parse(fs.readFileSync(path.join(ROOT, "package.json"), "utf8"));
-const triple =
-  process.platform === "win32"
-    ? "x86_64-pc-windows-msvc"
-    : process.platform === "darwin"
-    ? process.arch === "arm64"
-      ? "aarch64-apple-darwin"
-      : "x86_64-apple-darwin"
-    : "x86_64-unknown-linux-gnu";
+const triple = resolveTarget(process.platform, process.arch).triple;
 const isWin = process.platform === "win32";
 const assetName = `vfxengine-${triple}.${isWin ? "zip" : "tar.gz"}`;
 

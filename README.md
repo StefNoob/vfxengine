@@ -66,7 +66,8 @@ cargo build --release
 
 | OS | Prebuilt target | GPU backend | Notes |
 |---|---|---|---|
-| **Windows 10/11 x64** (and ARM64 via emulation) | `x86_64-pc-windows-msvc` | DX12 / Vulkan (`gl` also available) | Static CRT, zero redist needed. Software WARP fallback if no GPU driver is present. |
+| **Windows 10/11 x64** | `x86_64-pc-windows-msvc` | DX12 / Vulkan (`gl` also available) | Static CRT, zero redist needed. Software WARP fallback if no GPU driver is present. |
+| **Windows 11 ARM64** | `aarch64-pc-windows-msvc` | DX12 / Vulkan | Native ARM64 binary (Surface / Snapdragon PCs). |
 | **macOS 11+ Apple Silicon** | `aarch64-apple-darwin` | Metal | Builds are **unsigned** (no paid Apple Developer ID). `install.sh` / `curl` strips quarantine. If downloaded via a browser and macOS blocks it: `xattr -d com.apple.quarantine /path/to/vfxengine`. |
 | **macOS 11+ Intel** | `x86_64-apple-darwin` | Metal | Same quarantine note as above. |
 | **Linux x86_64** (glibc 2.35+, e.g. Ubuntu 22.04+, Debian 12+, Fedora, Arch) | `x86_64-unknown-linux-gnu` | Vulkan (or OpenGL) | Needs a Vulkan driver (`mesa-vulkan-drivers` for Intel/AMD or lavapipe CPU fallback; NVIDIA driver for NVIDIA). |
@@ -200,7 +201,7 @@ Set `VFXENGINE_SKIP_GPU_TESTS=1` when running tests on a headless machine withou
 **Cutting a release:**
 1. Bump `version` in **both** `Cargo.toml` and `package.json` (CI verifies they match the tag).
 2. Commit, then `git tag v0.4.0 && git push origin v0.4.0` (or run the **Release** workflow manually with a tag).
-3. GitHub Actions builds and smoke-tests binaries on `windows-latest`, `ubuntu-22.04`, and `macos-14` (arm64 + x86_64), uploads archives + `SHA256SUMS` to GitHub Releases, and publishes to npm when the `NPM_TOKEN` secret is set (or `NPM_OIDC_ENABLED=true` repo variable with npm Trusted Publishing configured).
+3. GitHub Actions builds and smoke-tests binaries on `windows-latest` (x64), `windows-11-arm` (ARM64), `ubuntu-22.04` (x64), and `macos-15` / `macos-15-intel`, uploads archives + `SHA256SUMS` to GitHub Releases, and publishes to npm when the `NPM_TOKEN` secret is set (or `NPM_OIDC_ENABLED=true` repo variable with npm Trusted Publishing configured).
 
 ## License
 [MIT](LICENSE) — free to use, modify, and distribute.

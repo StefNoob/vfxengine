@@ -28,8 +28,7 @@ function resolveTarget(platform = process.platform, arch = process.arch) {
   const key = `${platform}-${arch}`;
   const map = {
     "win32-x64": { triple: "x86_64-pc-windows-msvc", ext: "zip", binName: "vfxengine.exe" },
-    // Windows 11 ARM64 runs x64 binaries natively via built-in Prism emulation.
-    "win32-arm64": { triple: "x86_64-pc-windows-msvc", ext: "zip", binName: "vfxengine.exe" },
+    "win32-arm64": { triple: "aarch64-pc-windows-msvc", ext: "zip", binName: "vfxengine.exe" },
     "darwin-arm64": { triple: "aarch64-apple-darwin", ext: "tar.gz", binName: "vfxengine" },
     "darwin-x64": { triple: "x86_64-apple-darwin", ext: "tar.gz", binName: "vfxengine" },
     "linux-x64": { triple: "x86_64-unknown-linux-gnu", ext: "tar.gz", binName: "vfxengine" },
