@@ -17,7 +17,7 @@ jobs:
   fmt:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - uses: dtolnay/rust-toolchain@stable
         with:
           components: rustfmt
@@ -30,14 +30,18 @@ jobs:
         include:
           - os: windows-latest
             label: windows-x64
+          - os: windows-11-arm
+            label: windows-arm64
           - os: ubuntu-22.04
             label: linux-x64
-          - os: macos-14
+          - os: macos-15
             label: macos-arm64
+          - os: macos-15-intel
+            label: macos-x64
     runs-on: ${{ matrix.os }}
     timeout-minutes: 40
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       - uses: dtolnay/rust-toolchain@stable
         with:
@@ -68,11 +72,12 @@ jobs:
         include:
           - os: windows-latest
           - os: ubuntu-22.04
-          - os: macos-14
+          - os: macos-15
+          - os: macos-15-intel
     runs-on: ${{ matrix.os }}
     timeout-minutes: 40
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - uses: dtolnay/rust-toolchain@stable
 
       - name: Install Linux Vulkan (Mesa lavapipe) for render smoke test

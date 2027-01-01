@@ -3,6 +3,7 @@ use std::process::{Command, Stdio};
 
 /// Creates a Command that never pops up a console window on Windows (ffmpeg, cmd, etc.).
 pub fn quiet_command(program: &str) -> Command {
+    #[cfg_attr(not(windows), allow(unused_mut))]
     let mut cmd = Command::new(program);
     #[cfg(windows)]
     {

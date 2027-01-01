@@ -12,6 +12,16 @@ try {
     [Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor [Net.SecurityProtocolType]::Tls12
 } catch {}
 
+function Get-Sha256Hex($Path) {
+    $sha = [System.Security.Cryptography.SHA256]::Create()
+    try {
+        $fs = [System.IO.File]::OpenRead($Path)
+        try {
+            return ([System.BitConverter]::ToString($sha.ComputeHash($fs))).Replace("-", "").ToLowerInvariant()
+        } finally { $fs.Dispose() }
+    } finally { $sha.Dispose() }
+}
+
 function Write-Info($msg) { Write-Host "[vfxengine] $msg" -ForegroundColor Cyan }
 function Write-Ok($msg) { Write-Host "[vfxengine] $msg" -ForegroundColor Green }
 
@@ -82,13 +92,18 @@ try {
             }
         }
         if (-not $expected) { throw "SHA256SUMS has no entry for $asset" }
-        $actual = (Get-FileHash -Algorithm SHA256 -Path $zipPath).Hash.ToLowerInvariant()
+        $actual = Get-Sha256Hex $zipPath
         if ($actual -ne $expected) { throw "SHA-256 mismatch for $asset (expected $expected, got $actual). Aborting." }
         Write-Info "SHA-256 checksum verified."
     }
 
     $extractDir = Join-Path $tmpDir "extract"
-    Expand-Archive -LiteralPath $zipPath -DestinationPath $extractDir -Force
+    try {
+        Add-Type -AssemblyName System.IO.Compression.FileSystem -ErrorAction Stop
+        [System.IO.Compression.ZipFile]::ExtractToDirectory($zipPath, $extractDir)
+    } catch {
+        Expand-Archive -LiteralPath $zipPath -DestinationPath $extractDir -Force
+    }
     $exeSrc = Get-ChildItem -Path $extractDir -Recurse -Filter "vfxengine.exe" | Select-Object -First 1
     if (-not $exeSrc) { throw "vfxengine.exe not found inside $asset" }
 

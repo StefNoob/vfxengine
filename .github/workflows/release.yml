@@ -30,16 +30,16 @@ jobs:
           - os: ubuntu-22.04
             target: x86_64-unknown-linux-gnu
             archive_ext: tar.gz
-          - os: macos-14
+          - os: macos-15
             target: aarch64-apple-darwin
             archive_ext: tar.gz
-          - os: macos-14
+          - os: macos-15-intel
             target: x86_64-apple-darwin
             archive_ext: tar.gz
     runs-on: ${{ matrix.os }}
     timeout-minutes: 45
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       - name: Resolve release tag and verify versions match
         shell: bash
@@ -60,11 +60,6 @@ jobs:
         run: |
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends mesa-vulkan-drivers libvulkan1
-
-      - name: Ensure Rosetta 2 for x86_64 smoke tests on Apple Silicon runner
-        if: matrix.target == 'x86_64-apple-darwin'
-        run: |
-          arch -x86_64 /usr/bin/true 2>/dev/null || sudo softwareupdate --install-rosetta --agree-to-license
 
       - uses: Swatinem/rust-cache@v2
         with:
@@ -120,7 +115,7 @@ jobs:
           ls -lh "$ARCHIVE"
 
       - name: Upload build artifact
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: release-${{ matrix.target }}
           path: vfxengine-${{ matrix.target }}.${{ matrix.archive_ext }}
@@ -136,9 +131,9 @@ jobs:
     env:
       TAG: ${{ github.ref_type == 'tag' && github.ref_name || github.event.inputs.tag }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v8
         with:
           pattern: release-*
           path: dist
@@ -152,7 +147,7 @@ jobs:
           cat SHA256SUMS
 
       - name: Publish GitHub Release
-        uses: softprops/action-gh-release@v2
+        uses: softprops/action-gh-release@v3
         with:
           tag_name: ${{ env.TAG }}
           generate_release_notes: true
@@ -201,11 +196,12 @@ jobs:
       id-token: write
     env:
       NPM_TOKEN: ${{ secrets.NPM_TOKEN }}
+      NPM_OIDC_ENABLED: ${{ vars.NPM_OIDC_ENABLED }}
       TAG: ${{ github.ref_type == 'tag' && github.ref_name || github.event.inputs.tag }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v7
         with:
           node-version: "24"
           registry-url: https://registry.npmjs.org
@@ -214,9 +210,6 @@ jobs:
         run: node scripts/verify-version.cjs "$TAG"
 
       - name: Publish to npm (token or Trusted Publishing)
-        env:
-          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
-          NPM_OIDC_ENABLED: ${{ vars.NPM_OIDC_ENABLED }}
         run: |
           if [ -z "$NPM_TOKEN" ] && [ "$NPM_OIDC_ENABLED" != "true" ]; then
             echo "NPM_TOKEN secret not set and NPM_OIDC_ENABLED != true: skipping npm publish."
