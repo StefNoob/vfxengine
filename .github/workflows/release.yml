@@ -92,30 +92,10 @@ jobs:
       - name: Stage release bundle and archive
         shell: bash
         run: |
-          STAGE="stage-${{ matrix.target }}"
-          rm -rf "$STAGE"
-          mkdir -p "$STAGE"
-          BIN_DIR="target/${{ matrix.target }}/release"
-          if [ "${{ runner.os }}" = "Windows" ]; then
-            cp "$BIN_DIR/vfxengine.exe" "$STAGE/"
-            cp "Apri VFX Engine.bat" "$STAGE/"
-          else
-            cp "$BIN_DIR/vfxengine" "$STAGE/"
-            chmod 755 "$STAGE/vfxengine"
-          fi
-          cp README.md LICENSE "$STAGE/"
-          cp -R skills configs recipes docs "$STAGE/"
-          ARCHIVE="vfxengine-${{ matrix.target }}.${{ matrix.archive_ext }}"
-          if [ "${{ matrix.archive_ext }}" = "zip" ]; then
-            if [ "${{ runner.os }}" = "Windows" ]; then
-              "$SystemRoot/System32/tar.exe" -a -cf "$ARCHIVE" -C "$STAGE" .
-            else
-              (cd "$STAGE" && zip -qr "../$ARCHIVE" .)
-            fi
-          else
-            tar -czf "$ARCHIVE" -C "$STAGE" .
-          fi
-          ls -lh "$ARCHIVE"
+          BIN="target/${{ matrix.target }}/release/vfxengine"
+          if [ "${{ runner.os }}" = "Windows" ]; then BIN="$BIN.exe"; fi
+          node scripts/package-release.mjs "${{ matrix.target }}" "$BIN" .
+          ls -lh "vfxengine-${{ matrix.target }}.${{ matrix.archive_ext }}"
 
       - name: Upload build artifact
         uses: actions/upload-artifact@v7

@@ -12,6 +12,7 @@ import { spawn, execFileSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
 import assert from "node:assert/strict";
 import npmInstaller from "./npm-install.cjs";
+import { createReleaseArchive } from "./package-release.mjs";
 const { resolveTarget } = npmInstaller;
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
@@ -29,22 +30,7 @@ const triple = resolveTarget(process.platform, process.arch).triple;
 const isWin = process.platform === "win32";
 const assetName = `vfxengine-${triple}.${isWin ? "zip" : "tar.gz"}`;
 
-const stageDir = path.join(tmpRoot, "stage");
-fs.mkdirSync(stageDir, { recursive: true });
-fs.copyFileSync(binSrc, path.join(stageDir, exeName));
-if (!isWin) fs.chmodSync(path.join(stageDir, exeName), 0o755);
-for (const f of ["README.md", "LICENSE", "skills", "configs", "recipes", "docs"]) {
-  fs.cpSync(path.join(ROOT, f), path.join(stageDir, f), { recursive: true });
-}
-if (isWin) fs.copyFileSync(path.join(ROOT, "Apri VFX Engine.bat"), path.join(stageDir, "Apri VFX Engine.bat"));
-
-const assetPath = path.join(distDir, assetName);
-if (isWin) {
-  const sysTar = path.join(process.env.SystemRoot || "C:\\Windows", "System32", "tar.exe");
-  execFileSync(sysTar, ["-a", "-cf", assetPath, "-C", stageDir, "."], { stdio: "inherit" });
-} else {
-  execFileSync("tar", ["-czf", assetPath, "-C", stageDir, "."], { stdio: "inherit" });
-}
+const assetPath = createReleaseArchive({ root: ROOT, binaryPath: binSrc, triple, outDir: distDir });
 
 const sha256 = (p) => crypto.createHash("sha256").update(fs.readFileSync(p)).digest("hex");
 const sums = `${sha256(assetPath)}  ${assetName}\n`;
